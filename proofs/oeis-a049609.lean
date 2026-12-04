@@ -1,6 +1,8 @@
 import OMAStatements.S_oeis_a049609
 import Mathlib
 
+open OMA.S_oeis_a049609
+
 namespace OMA.S_oeis_a049609
 
 /- Ratio lemmas for creative-telescoping term proofs (paste inside the helper namespace; needs `import Mathlib`).
@@ -126,17 +128,17 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a049609.main := by
   · intro n hn
     rcases Nat.lt_or_ge n 4 with h | h
     · obtain rfl : n = 3 := by omega
-      norm_num [OMA.S_oeis_a049609.a, OMA.S_oeis_a049609.T, Finset.sum_range_succ, Nat.choose]
+      norm_num [a, T, Finset.sum_range_succ, Nat.choose]
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 4 := ⟨n - 4, by omega⟩
-      have h0 := OMA.S_oeis_a049609.rec_S m
-      have h1 := OMA.S_oeis_a049609.rec_S (m + 1)
+      have h0 := rec_S m
+      have h1 := rec_S (m + 1)
       simp only [Nat.add_assoc, Nat.reduceAdd] at h1
       push_cast at h1
       rw [show m + 4 - 1 = m + 3 from rfl, show m + 4 - 2 = m + 2 from rfl, show m + 4 - 3 = m + 1 from rfl]
-      have e3 : (OMA.S_oeis_a049609.a (m + 4) : ℚ) = OMA.S_oeis_a049609.Sq (m + 3) := OMA.S_oeis_a049609.a_cast (m + 3)
-      have e2 : (OMA.S_oeis_a049609.a (m + 3) : ℚ) = OMA.S_oeis_a049609.Sq (m + 2) := OMA.S_oeis_a049609.a_cast (m + 2)
-      have e1 : (OMA.S_oeis_a049609.a (m + 2) : ℚ) = OMA.S_oeis_a049609.Sq (m + 1) := OMA.S_oeis_a049609.a_cast (m + 1)
-      have e0 : (OMA.S_oeis_a049609.a (m + 1) : ℚ) = OMA.S_oeis_a049609.Sq m := OMA.S_oeis_a049609.a_cast m
+      have e3 : (a (m + 4) : ℚ) = Sq (m + 3) := a_cast (m + 3)
+      have e2 : (a (m + 3) : ℚ) = Sq (m + 2) := a_cast (m + 2)
+      have e1 : (a (m + 2) : ℚ) = Sq (m + 1) := a_cast (m + 1)
+      have e0 : (a (m + 1) : ℚ) = Sq m := a_cast m
       have hm : ((m : ℚ) + 4) ≠ 0 := by positivity
       apply Int.cast_injective (α := ℚ)
       push_cast
@@ -146,16 +148,16 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a049609.main := by
   · intro n hn
     rcases Nat.lt_or_ge n 3 with h | h
     · obtain rfl : n = 2 := by omega
-      norm_num [OMA.S_oeis_a049609.a, OMA.S_oeis_a049609.T, Finset.sum_range_succ, Nat.choose]
+      norm_num [a, T, Finset.sum_range_succ, Nat.choose]
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-      have h := OMA.S_oeis_a049609.rec_S m
+      have h := rec_S m
       rw [show m + 3 - 1 = m + 1 + 1 from rfl, show m + 3 - 2 = m + 1 from rfl]
-      have c0 := OMA.S_oeis_a049609.a_cast (m + 2)
-      have c1 := OMA.S_oeis_a049609.a_cast (m + 1)
-      have c2 := OMA.S_oeis_a049609.a_cast m
-      have : ((((m + 3 : ℕ) : ℤ) * (((m + 3 : ℕ) : ℤ) + 3) * (((m + 3 : ℕ) : ℤ) - 1) * OMA.S_oeis_a049609.a (m + 3)
-          - (2 * ((m + 3 : ℕ) : ℤ) + 1) * (3 * ((m + 3 : ℕ) : ℤ) ^ 2 + 3 * ((m + 3 : ℕ) : ℤ) - 4) * OMA.S_oeis_a049609.a (m + 1 + 1)
-          + (((m + 3 : ℕ) : ℤ) - 2) * (((m + 3 : ℕ) : ℤ) + 2) * (((m + 3 : ℕ) : ℤ) + 1) * OMA.S_oeis_a049609.a (m + 1) : ℤ) : ℚ) = 0 := by
+      have c0 := a_cast (m + 2)
+      have c1 := a_cast (m + 1)
+      have c2 := a_cast m
+      have : ((((m + 3 : ℕ) : ℤ) * (((m + 3 : ℕ) : ℤ) + 3) * (((m + 3 : ℕ) : ℤ) - 1) * a (m + 3)
+          - (2 * ((m + 3 : ℕ) : ℤ) + 1) * (3 * ((m + 3 : ℕ) : ℤ) ^ 2 + 3 * ((m + 3 : ℕ) : ℤ) - 4) * a (m + 1 + 1)
+          + (((m + 3 : ℕ) : ℤ) - 2) * (((m + 3 : ℕ) : ℤ) + 2) * (((m + 3 : ℕ) : ℤ) + 1) * a (m + 1) : ℤ) : ℚ) = 0 := by
         push_cast
         rw [show m + 3 = m + 2 + 1 from rfl] at c0 ⊢
         rw [c0, c1, c2]

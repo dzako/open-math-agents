@@ -16,6 +16,7 @@ import OMAStatements.S_mo_100387
 -- when r(r+1)/2 > n, since P^T D P only spans an at-most-n-dimensional subspace.)
 
 open Matrix OMA.S_mo_100387
+open scoped BigOperators
 
 private lemma pt_mul_p {n r : ℕ} (hle : r ≤ n) {Q : Matrix (Fin n) (Fin n) ℝ}
     (hQ : Q.transpose * Q = 1) :
@@ -27,13 +28,9 @@ private lemma pt_mul_p {n r : ℕ} (hle : r ≤ n) {Q : Matrix (Fin n) (Fin n) �
 private lemma stiefel_col_sq {n r : ℕ} {P : Matrix (Fin n) (Fin r) ℝ}
     (hP : P.transpose * P = 1) (v : Fin r → ℝ) :
     ∑ i : Fin n, (P.mulVec v i) ^ 2 = ∑ j : Fin r, (v j) ^ 2 := by
-  have hdot : dotProduct (P.mulVec v) (P.mulVec v) = dotProduct v v :=
-    calc dotProduct (P.mulVec v) (P.mulVec v)
-        = dotProduct (vecMul v P.transpose) (P.mulVec v) := by rw [Matrix.vecMul_transpose]
-      _ = dotProduct v (P.transpose.mulVec (P.mulVec v)) :=
-          (Matrix.dotProduct_mulVec v P.transpose (P.mulVec v)).symm
-      _ = dotProduct v ((P.transpose * P).mulVec v) := by rw [Matrix.mulVec_mulVec]
-      _ = dotProduct v v := by rw [hP, Matrix.one_mulVec]
+  have hdot : dotProduct (P.mulVec v) (P.mulVec v) = dotProduct v v := by
+    rw [← Matrix.dotProduct_transpose_mulVec P v (P.mulVec v), Matrix.mulVec_mulVec,
+      hP, Matrix.one_mulVec]
   simpa only [dotProduct, sq] using hdot
 
 private lemma stiefel_row_sq_le {n r : ℕ} (hle : r ≤ n) {Q : Matrix (Fin n) (Fin n) ℝ}
@@ -65,28 +62,19 @@ private lemma hadamard_quad_eq {n r : ℕ} {P : Matrix (Fin n) (Fin r) ℝ}
     calc P.transpose * (P * S * P.transpose) * P
         = (P.transpose * P) * S * (P.transpose * P) := by simp only [Matrix.mul_assoc]
       _ = S := by simp [hP]
-  have hS1 : (1 : Matrix (Fin r) (Fin r) ℝ) = S - P.transpose * Matrix.diagonal M.diag * P := by
-    calc (1 : Matrix (Fin r) (Fin r) ℝ)
-        = P.transpose * ((mask n).hadamard M) * P := hM.symm
-      _ = P.transpose * M * P - P.transpose * Matrix.diagonal M.diag * P := by
-          rw [hmask, Matrix.mul_sub, Matrix.sub_mul]
-      _ = S - P.transpose * Matrix.diagonal M.diag * P := by rw [hPSP]
-  have hq := congr_arg (fun A => dotProduct v (A.mulVec v)) hS1
+  change P.transpose * ((mask n).hadamard M) * P = 1 at hM
+  rw [hmask, Matrix.mul_sub, Matrix.sub_mul, hPSP] at hM
+  have hq := congr_arg (fun A => dotProduct v (A.mulVec v)) hM.symm
   have hdiag : dotProduct v ((P.transpose * Matrix.diagonal M.diag * P).mulVec v) =
-      ∑ i : Fin n, dotProduct (P i) (S.mulVec (P i)) * (P.mulVec v i) ^ 2 :=
-    calc dotProduct v ((P.transpose * Matrix.diagonal M.diag * P).mulVec v)
-        = dotProduct v (P.transpose.mulVec ((Matrix.diagonal M.diag).mulVec (P.mulVec v))) := by
-            rw [← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec]
-      _ = dotProduct (P.mulVec v) ((Matrix.diagonal M.diag).mulVec (P.mulVec v)) := by
-            rw [Matrix.dotProduct_mulVec, Matrix.vecMul_transpose]
-      _ = ∑ i : Fin n, M i i * (P.mulVec v i) ^ 2 := by
-            simp only [dotProduct, Matrix.mulVec_diagonal, Matrix.diag_apply]
-            exact Finset.sum_congr rfl (fun i _ => by ring)
-      _ = ∑ i : Fin n, dotProduct (P i) (S.mulVec (P i)) * (P.mulVec v i) ^ 2 := by
-            refine Finset.sum_congr rfl (fun i _ => ?_)
-            have hMii : M i i = dotProduct (P i) (S.mulVec (P i)) := by
-              simp [M, Matrix.mul_assoc, Matrix.mul_apply, Matrix.mulVec, dotProduct]
-            rw [hMii]
+      ∑ i : Fin n, dotProduct (P i) (S.mulVec (P i)) * (P.mulVec v i) ^ 2 := by
+    conv_lhs =>
+      rw [← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec, Matrix.dotProduct_transpose_mulVec]
+      simp only [dotProduct, Matrix.mulVec_diagonal, Matrix.diag_apply]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    have hMii : M i i = dotProduct (P i) (S.mulVec (P i)) := by
+      simp [M, Matrix.mul_assoc, Matrix.mul_apply, Matrix.mulVec, dotProduct]
+    rw [hMii]
+    ring
   rw [Matrix.one_mulVec, Matrix.sub_mulVec, dotProduct_sub, hdiag] at hq
   simpa only [dotProduct, sq] using hq
 
@@ -125,13 +113,8 @@ private theorem posDef_of_stiefel_hadamard {n r : ℕ} (hr : 1 < r)
     have hμ : μ ≤ 0 := le_of_not_gt hle
     set v₀ : Fin r → ℝ := ⇑(hH.eigenvectorBasis j₀)
     have hv₀_norm : ∑ j : Fin r, (v₀ j) ^ 2 = 1 := by
-      have hnorm := hH.eigenvectorBasis.orthonormal.1 j₀
-      have hinner : @inner ℝ _ _ (hH.eigenvectorBasis j₀) (hH.eigenvectorBasis j₀) =
-          ∑ j : Fin r, (v₀ j) ^ 2 := by
-        rw [EuclideanSpace.inner_eq_star_dotProduct]
-        simp [v₀, dotProduct, sq]
-      rw [real_inner_self_eq_norm_sq, hnorm, one_pow] at hinner
-      exact hinner.symm
+      dsimp only [v₀]
+      rw [← EuclideanSpace.real_norm_sq_eq, hH.eigenvectorBasis.orthonormal.1 j₀, one_pow]
     have hv₀_quad : dotProduct v₀ (S.mulVec v₀) = μ := by
       simpa [v₀, μ] using (hH.eigenvalues_eq j₀).symm
     have hsum : μ * ∑ i : Fin n, (P.mulVec v₀ i) ^ 2 ≤

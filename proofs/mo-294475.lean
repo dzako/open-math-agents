@@ -1,65 +1,32 @@
 import OMAStatements.S_mo_294475
-import Mathlib
 
-namespace MO294475
-open OMA.S_mo_294475 AddMonoidAlgebra
-
-abbrev R := AddMonoidAlgebra ℂ (ZMod 4)
-
-noncomputable def s2 : R := single 2 1
-noncomputable def a : R := s2 - 1
-noncomputable def b : R := s2 + 1
-
-lemma s2_sq : s2 * s2 = 1 := by
-  rw [s2, single_mul_single, one_mul, show (2 : ZMod 4) + 2 = 0 by decide]
-  rfl
-
-lemma ab : a * b = 0 := by
-  have h : a * b = s2 * s2 - 1 := by unfold a b; ring
-  rw [h, s2_sq, sub_self]
-
-lemma coeff_a (x : ZMod 4) : a.coeff x = (if x = 2 then 1 else 0) - (if x = 0 then 1 else 0) := by
-  simp [a, s2, coeff_sub, coeff_single, one_def, Finsupp.single_apply, eq_comm]
-
-lemma coeff_b (x : ZMod 4) : b.coeff x = (if x = 2 then 1 else 0) + (if x = 0 then 1 else 0) := by
-  simp [b, s2, coeff_add, coeff_single, one_def, Finsupp.single_apply, eq_comm]
-
-lemma supp_a : a.coeff.support ⊆ {0, 2} := by
-  intro x hx
-  rw [Finsupp.mem_support_iff, coeff_a] at hx
-  simp only [Finset.mem_insert, Finset.mem_singleton]
-  by_contra h
-  push Not at h
-  simp [h.1, h.2] at hx
-
-lemma supp_b : b.coeff.support ⊆ {0, 2} := by
-  intro x hx
-  rw [Finsupp.mem_support_iff, coeff_b] at hx
-  simp only [Finset.mem_insert, Finset.mem_singleton]
-  by_contra h
-  push Not at h
-  simp [h.1, h.2] at hx
-
-lemma a_ne : a ≠ 0 := by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_294475.main) := by
   intro h
-  have := coeff_a 2
-  rw [h, if_neg (show (2 : ZMod 4) ≠ 0 by decide)] at this
-  norm_num at this
-
-lemma b_ne : b ≠ 0 := by
-  intro h
-  have := coeff_b 2
-  rw [h, if_neg (show (2 : ZMod 4) ≠ 0 by decide)] at this
-  norm_num at this
-
-theorem disproof : ¬ (type_of% @OMA.S_mo_294475.main) := by
-  intro h
-  have h1 := h 4 (by norm_num) a b a_ne b_ne ab
-  have c1 := Finset.card_le_card supp_a
-  have c2 := Finset.card_le_card supp_b
-  have : ({0, 2} : Finset (ZMod 4)).card = 2 := by decide
+  let a : AddMonoidAlgebra ℂ (ZMod 4) := AddMonoidAlgebra.single 0 1 + AddMonoidAlgebra.single 2 1
+  let b : AddMonoidAlgebra ℂ (ZMod 4) := AddMonoidAlgebra.single 0 1 - AddMonoidAlgebra.single 2 1
+  have h20 : (2 : ZMod 4) ≠ 0 := by decide
+  have h22 : (2 : ZMod 4) + 2 = 0 := by decide
+  have ha : a ≠ 0 := fun h0 => by
+    have h1 := congrArg (fun x : AddMonoidAlgebra ℂ (ZMod 4) => x.coeff 0) h0
+    simp [a, h20] at h1
+  have hb : b ≠ 0 := fun h0 => by
+    have h1 := congrArg (fun x : AddMonoidAlgebra ℂ (ZMod 4) => x.coeff 0) h0
+    simp [b, h20] at h1
+  have hab : a * b = 0 := by
+    simp only [a, b, add_mul, mul_sub, AddMonoidAlgebra.single_mul_single,
+      zero_add, add_zero, mul_one, h22]
+    abel
+  have hcard : ∀ (f : AddMonoidAlgebra ℂ (ZMod 4)),
+      (∀ x : ZMod 4, x ≠ 0 → x ≠ 2 → f.coeff x = 0) → f.coeff.support.card ≤ 2 := by
+    intro f hf
+    have hsub : f.coeff.support ⊆ ({0, 2} : Finset (ZMod 4)) := fun x hx => by
+      simp only [Finset.mem_insert, Finset.mem_singleton]
+      by_contra hne; push Not at hne
+      exact (Finsupp.mem_support_iff.mp hx) (hf x hne.1 hne.2)
+    exact (Finset.card_le_card hsub).trans (by decide)
+  have hca := hcard a fun x h0 h2 => by
+    simp [a, Ne.symm h0, Ne.symm h2]
+  have hcb := hcard b fun x h0 h2 => by
+    simp [b, Ne.symm h0, Ne.symm h2]
+  have hle := h 4 (by decide) a b ha hb hab
   omega
-
-end MO294475
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_294475.main) := MO294475.disproof

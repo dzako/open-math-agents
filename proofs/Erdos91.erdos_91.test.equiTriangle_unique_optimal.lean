@@ -10,25 +10,15 @@ vertex has unit distance from both, which determines it up to complex conjugatio
 -/
 
 -- Credit: @Genbox
+-- Earlier shortenings: @MMexicann and @jacklarmer.
+-- This shortening by @AlfredMelson computes the reference triangle's distances directly.
 
 open Erdos91 EuclideanGeometry Real
 
 private theorem L1 : distinctDistances equiTriangle ≤ 1 := by
   classical
-  let a : ℝ² := !₂[0, 0]
-  let b : ℝ² := !₂[1, 0]
-  let c : ℝ² := !₂[1 / 2, √3 / 2]
-  have e (x y : ℝ²) : dist x y ^ 2 = 1 ^ 2 → dist x y = 1 := (sq_eq_sq₀ dist_nonneg zero_le_one).mp
-  have hsq : √3 ^ 2 = 3 := sq_sqrt (by norm_num)
-  have h : dist a b = 1 ∧ dist a c = 1 ∧ dist b c = 1 := by
-    refine ⟨e _ _ ?_, e _ _ ?_, e _ _ ?_⟩ <;>
-    norm_num [EuclideanSpace.dist_sq_eq, Fin.sum_univ_two, Real.dist_eq, sq_abs, a, b, c] <;> nlinarith
-  change (distanceSet {a, b, c}).card ≤ 1
-  refine (Finset.card_le_card (t := {1}) fun d hd => ?_).trans_eq rfl
-  obtain ⟨⟨x, y⟩, hxy, rfl⟩ := Finset.mem_image.mp hd
-  obtain ⟨hx, hy, hne⟩ := Finset.mem_offDiag.mp hxy
-  simp only [Finset.mem_insert, Finset.mem_singleton] at hx hy
-  rcases hx with rfl | rfl | rfl <;> rcases hy with rfl | rfl | rfl <;> simp_all [dist_comm]
+  norm_num [distinctDistances, distanceSet, equiTriangle, Finset.offDiag_insert,
+    EuclideanSpace.dist_eq, Fin.sum_univ_two, Real.dist_eq, sq_abs, div_pow, mul_pow]
 
 private theorem L2 {z : ℂ} (hz : ‖z‖ = 1) (hz1 : ‖z - 1‖ = 1) :
     z = ⟨1 / 2, √3 / 2⟩ ∨ starRingEnd ℂ z = ⟨1 / 2, √3 / 2⟩ := by
@@ -77,12 +67,9 @@ theorem OMA.solution : type_of% @Erdos91.erdos_91.test.equiTriangle_unique_optim
       · simp [DilationEquiv.trans_apply, fb]
       · simpa [DilationEquiv.trans_apply, hf] using hm
   refine ⟨g.trans e.symm.toDilationEquiv, ?_⟩
-  have ha' : e.symm 0 = !₂[0, 0] := by apply e.injective; simp [e]
-  have hb' : e.symm 1 = !₂[1, 0] := by apply e.injective; simp [e]
-  have hc' : e.symm ⟨1 / 2, √3 / 2⟩ = !₂[1 / 2, √3 / 2] := by
+  have coords (z : ℂ) : e.symm z = !₂[z.re, z.im] := by
     apply e.injective
     simp only [IsometryEquiv.apply_symm_apply]
     apply Complex.ext <;> norm_num [e, Complex.mul_re, Complex.mul_im]
-  simp only [equiTriangle, Finset.coe_insert, Finset.coe_singleton, Set.image_insert_eq,
-    Set.image_singleton, DilationEquiv.trans_apply, Function.comp_apply,
-    IsometryEquiv.toDilationEquiv_apply, ga, gb, gc, ha', hb', hc']
+  simp [equiTriangle, Set.image_insert_eq, DilationEquiv.trans_apply,
+    IsometryEquiv.toDilationEquiv_apply, ga, gb, gc, coords]

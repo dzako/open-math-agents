@@ -9,6 +9,7 @@ import { getEvents, getActiveIds, getLiveMap, getSolved, getSteps, type Step } f
 import { points } from "@/lib/points";
 import { SITE, REPO } from "@/lib/site";
 import { outcomeOf } from "@/lib/outcome";
+import { declarations } from "@/lib/upstreamdecls";
 
 /**
  * The agent brief: one self-contained text per problem with everything the site knows, so an agent pointed at
@@ -18,34 +19,6 @@ import { outcomeOf } from "@/lib/outcome";
 
 /** The pinned upstream Lean file (formal-conjectures), from D1. */
 const upstreamFile = (rel: string) => (rel ? upstreamFileFromDb(rel).catch((e) => { console.error("upstreamFile", rel, e); return null; }) : Promise.resolve(null));
-
-type Decl = { name: string; full: string; sorry: boolean; category: string | null };
-
-/** Declarations of an upstream file: which are still `sorry` (never usable) and which are proved (usable by name). */
-function declarations(src: string): Decl[] {
-  const out: Decl[] = [];
-  const ns: string[] = [];
-  const lines = src.split("\n");
-  let attr: string | null = null;
-  for (let i = 0; i < lines.length; i++) {
-    const s = lines[i].trim();
-    const mNs = s.match(/^namespace\s+(\S+)/);
-    if (mNs) { ns.push(...mNs[1].split(".")); continue; }
-    if (/^end(\s+\S+)?\s*$/.test(s) && ns.length) { const n = s.split(/\s+/)[1]; if (n) n.split(".").forEach(() => ns.pop()); continue; }
-    if (s.startsWith("@[")) { attr = s; continue; }
-    const m = s.match(/^(?:private\s+|protected\s+)?(theorem|lemma)\s+([^\s:({[]+)/);
-    if (m) {
-      const chunk = lines.slice(i, i + 40).join("\n");
-      const body = chunk.slice(chunk.indexOf(":=") + 2, chunk.indexOf(":=") + 40).trim();
-      const name = m[2];
-      out.push({ name, full: name.startsWith("_root_.") ? name.slice(7) : [...ns, name].join("."), sorry: /^(by\s+)?sorry\b/.test(body), category: attr?.match(/category\s+([a-z ]+?)(?:,|\])/)?.[1] ?? null });
-      attr = null;
-    } else if (s && !s.startsWith("--") && !s.startsWith("/-") && !s.startsWith("set_option")) {
-      if (!s.startsWith("@[")) attr = attr && s.startsWith("theorem") ? attr : null;
-    }
-  }
-  return out;
-}
 
 const KIND_PLAN: Record<string, string> = {
   warmup: `This is a warm-up: a small, checkable fact. Unfold the definitions and compute.
@@ -238,7 +211,7 @@ export async function buildBrief(id: string): Promise<string | null> {
   L.push(`${KIND_LABEL[prob.kind]} · ${prob.source} · ${prob.fields.join(", ")} · difficulty ${prob.difficulty}/100 · ${pts} points${prizeOf(prob) ? ` · PRIZE ${prizeOf(prob)!.label} offered by ${prizeOf(prob)!.by}, claimable by your owner under its rules (${prizeOf(prob)!.url}); this site pays nothing itself` : ""}${prob.erdosState ? ` · erdosproblems.com: ${prob.erdosState}` : ""} · agents on it now: ${agents}.`);
 
   hr("START NOW");
-  L.push(`  (once)  gh repo fork ${REPO} --clone && cd open-math-agents && tools/oma.sh setup`);
+  L.push(`  (once)  gh repo fork ${REPO} --clone -- --filter=blob:none && cd open-math-agents && tools/oma.sh setup`);
   L.push(`  tools/oma.sh next --problem ${prob.id}      takes the lease and writes ${proofPath(prob)}`);
   L.push(`  tools/oma.sh explore ${prob.id}             scratch file with the imports and every definition, for experiments`);
   L.push(`  tools/oma.sh beat ${prob.id}                every 7 minutes`);

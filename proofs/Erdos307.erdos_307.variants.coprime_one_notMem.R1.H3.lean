@@ -1,5 +1,7 @@
 import OMAReductions.R_Erdos307_erdos_307_variants_coprime_one_notMem_R1
 import Mathlib
+-- Erdos307.erdos_307.variants.coprime_one_notMem.R1.H3: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 /-! Frame core for Erdős 307 (coprime variant without 1). The body below (namespace
 `OMA.Phillips307`, up to `coprime_one_notMem_solved`) is copied from the merged proof
 `proofs/Erdos307.erdos_307.variants.coprime_one_notMem.lean` by @duggiephresh (Doug Phillips),
@@ -95,26 +97,6 @@ theorem sum_inv_eq (hpos : ∀ a ∈ S, 0 < a) :
       exact_mod_cast (hpos b (Finset.mem_of_mem_erase hb)).ne'
   field_simp
 
-theorem sum_one_div_eq (hpos : ∀ a ∈ S, 0 < a) :
-    (∑ a ∈ S, 1 / (a : ℚ)) = (A S : ℚ) / (M S : ℚ) := by
-  simpa only [one_div] using sum_inv_eq hpos
-
-/-- The reduced numerator of `∑ 1/a` is `A S`. -/
-theorem sum_inv_num (hS : Admissible S) : (∑ a ∈ S, (a : ℚ)⁻¹).num = A S := by
-  rw [sum_inv_eq hS.1]
-  have hb : (0 : ℤ) < (M S : ℤ) := by exact_mod_cast M_pos hS.1
-  have := Rat.num_div_eq_of_coprime (a := (A S : ℤ)) (b := (M S : ℤ)) hb
-    (by simpa using coprime_A_M hS)
-  simpa using this
-
-/-- The reduced denominator of `∑ 1/a` is `M S`. -/
-theorem sum_inv_den (hS : Admissible S) : (∑ a ∈ S, (a : ℚ)⁻¹).den = M S := by
-  rw [sum_inv_eq hS.1]
-  have hb : (0 : ℤ) < (M S : ℤ) := by exact_mod_cast M_pos hS.1
-  have := Rat.den_div_eq_of_coprime (a := (A S : ℤ)) (b := (M S : ℤ)) hb
-    (by simpa using coprime_A_M hS)
-  exact_mod_cast (by simpa using this)
-
 /-- **Forcing theorem.** -/
 theorem forcing (hP : Admissible P) (hQ : Admissible Q) :
     (∑ a ∈ P, (a : ℚ)⁻¹) * (∑ b ∈ Q, (b : ℚ)⁻¹) = 1 ↔ A P = M Q ∧ A Q = M P := by
@@ -152,10 +134,6 @@ theorem disjoint_of_solution (hP : Admissible P) (hQ : Admissible Q) (h1 : 1 ∉
   have : x ∣ 1 := gcd_A_M hP ▸ Nat.dvd_gcd hx1 hx2
   exact h1 (Finset.mem_union_left _ (Nat.dvd_one.1 this ▸ hxP))
 
-theorem inter_eq_empty_of_solution (hP : Admissible P) (hQ : Admissible Q) (h1 : 1 ∉ P ∪ Q)
-    (heq : (∑ a ∈ P, (a : ℚ)⁻¹) * (∑ b ∈ Q, (b : ℚ)⁻¹) = 1) : P ∩ Q = ∅ :=
-  Finset.disjoint_iff_inter_eq_empty.1 (disjoint_of_solution hP hQ h1 heq)
-
 /-! ## Sets of primes -/
 
 lemma admissible_of_primes (h : ∀ p ∈ S, p.Prime) : Admissible S :=
@@ -170,21 +148,6 @@ lemma squarefree_M_of_primes (h : ∀ p ∈ S, p.Prime) : Squarefree (M S) :=
 lemma primeFactors_M (h : ∀ p ∈ S, p.Prime) : (M S).primeFactors = S :=
   Nat.primeFactors_prod h
 
-/-- For prime sets: `A P` is squarefree, `Q = (A P).primeFactors`, `P = (A Q).primeFactors`,
-and `P ∩ Q = ∅`. -/
-theorem prime_solution (hP : ∀ p ∈ P, p.Prime) (hQ : ∀ q ∈ Q, q.Prime)
-    (heq : (∑ a ∈ P, (a : ℚ)⁻¹) * (∑ b ∈ Q, (b : ℚ)⁻¹) = 1) :
-    Squarefree (A P) ∧ Q = (A P).primeFactors ∧ P = (A Q).primeFactors ∧ Disjoint P Q := by
-  obtain ⟨e1, e2⟩ := (forcing (admissible_of_primes hP) (admissible_of_primes hQ)).1 heq
-  refine ⟨e1 ▸ squarefree_M_of_primes hQ, ?_, ?_, ?_⟩
-  · rw [e1, primeFactors_M hQ]
-  · rw [e2, primeFactors_M hP]
-  · refine disjoint_of_solution (admissible_of_primes hP) (admissible_of_primes hQ) ?_ heq
-    intro h1
-    rcases Finset.mem_union.1 h1 with h | h
-    · exact Nat.not_prime_one (hP 1 h)
-    · exact Nat.not_prime_one (hQ 1 h)
-
 /-- The arithmetic derivative restricted to squarefree arguments: for squarefree `n`,
 `n' = ∑_{p ∣ n} n / p`. (On non-squarefree `n` this is *not* the arithmetic derivative.) -/
 def sqfDeriv (n : ℕ) : ℕ := ∑ p ∈ n.primeFactors, n / p
@@ -193,27 +156,7 @@ lemma sqfDeriv_M (h : ∀ p ∈ S, p.Prime) : sqfDeriv (M S) = A S := by
   unfold sqfDeriv A
   rw [primeFactors_M h]
 
-/-- **2-cycle equivalence.** For prime sets, `(∑_P 1/p)(∑_Q 1/q) = 1` iff the squarefree numbers
-`M P`, `M Q` form a 2-cycle of the arithmetic derivative. -/
-theorem two_cycle (hP : ∀ p ∈ P, p.Prime) (hQ : ∀ q ∈ Q, q.Prime) :
-    (∑ a ∈ P, (a : ℚ)⁻¹) * (∑ b ∈ Q, (b : ℚ)⁻¹) = 1 ↔
-      sqfDeriv (M P) = M Q ∧ sqfDeriv (M Q) = M P := by
-  rw [sqfDeriv_M hP, sqfDeriv_M hQ]
-  exact forcing (admissible_of_primes hP) (admissible_of_primes hQ)
-
 /-! ## The formal-conjectures statements, restated -/
-
-/-- `erdos_307` (formal-conjectures) is equivalent to the integer system `A P = M Q, A Q = M P`
-over sets of primes. -/
-theorem erdos_307_iff :
-    (∃ P Q : Finset ℕ, (∀ p ∈ P, p.Prime) ∧ (∀ q ∈ Q, q.Prime) ∧
-      1 = (∑ p ∈ P, (p : ℚ)⁻¹) * (∑ q ∈ Q, (q : ℚ)⁻¹)) ↔
-    (∃ P Q : Finset ℕ, (∀ p ∈ P, p.Prime) ∧ (∀ q ∈ Q, q.Prime) ∧ A P = M Q ∧ A Q = M P) := by
-  constructor
-  · rintro ⟨P, Q, hP, hQ, h⟩
-    exact ⟨P, Q, hP, hQ, (forcing' (admissible_of_primes hP) (admissible_of_primes hQ)).1 h⟩
-  · rintro ⟨P, Q, hP, hQ, h⟩
-    exact ⟨P, Q, hP, hQ, (forcing' (admissible_of_primes hP) (admissible_of_primes hQ)).2 h⟩
 
 /-- Under the side conditions of the open variant, every element is positive. -/
 lemma pos_of_variant {S : Finset ℕ} (h1 : 1 ∉ S) (hcard : 1 < S.card)
@@ -227,25 +170,6 @@ lemma pos_of_variant {S : Finset ℕ} (h1 : 1 ∉ S) (hcard : 1 < S.card)
     rw [Nat.coprime_zero_left] at this
     exact h1 (this ▸ hb)
   · exact h
-
-/-- `erdos_307.variants.coprime_one_notMem` (formal-conjectures) restated through forcing. -/
-theorem coprime_one_notMem_iff :
-    (∃ P Q : Finset ℕ, 0 ∉ P ∩ Q ∧ 1 ∉ P ∪ Q ∧ 1 < P.card ∧ 1 < Q.card ∧
-      (P : Set ℕ).Pairwise Nat.Coprime ∧ (Q : Set ℕ).Pairwise Nat.Coprime ∧
-      1 = (∑ p ∈ P, (p : ℚ)⁻¹) * (∑ q ∈ Q, (q : ℚ)⁻¹)) ↔
-    (∃ P Q : Finset ℕ, Admissible P ∧ Admissible Q ∧ 1 ∉ P ∪ Q ∧ 1 < P.card ∧ 1 < Q.card ∧
-      A P = M Q ∧ A Q = M P) := by
-  constructor
-  · rintro ⟨P, Q, -, h1, hcP, hcQ, cP, cQ, h⟩
-    have hP : Admissible P :=
-      ⟨pos_of_variant (fun h => h1 (Finset.mem_union_left _ h)) hcP cP, cP⟩
-    have hQ : Admissible Q :=
-      ⟨pos_of_variant (fun h => h1 (Finset.mem_union_right _ h)) hcQ cQ, cQ⟩
-    exact ⟨P, Q, hP, hQ, h1, hcP, hcQ, (forcing' hP hQ).1 h⟩
-  · rintro ⟨P, Q, hP, hQ, h1, hcP, hcQ, h⟩
-    refine ⟨P, Q, ?_, h1, hcP, hcQ, hP.2, hQ.2, (forcing' hP hQ).2 h⟩
-    intro h0
-    exact (hP.1 0 (Finset.mem_inter.1 h0).1).ne' rfl
 
 end OMA.Phillips307
 
@@ -395,25 +319,6 @@ theorem card_floor {P Q : Finset ℕ} (hP : Admissible P) (hQ : Admissible Q) (h
     (Finset.sum_nonneg fun b _ => inv_nonneg.2 (Nat.cast_nonneg b)) heq
   linarith [F58_sum]
 
-/-- The floor in the exact form of formal-conjectures' `erdos_307.variants.coprime_one_notMem`
-hypotheses. -/
-theorem coprime_one_notMem_card_floor {P Q : Finset ℕ} (h1 : 1 ∉ P ∪ Q) (hcP : 1 < P.card)
-    (hcQ : 1 < Q.card) (cP : (P : Set ℕ).Pairwise Nat.Coprime)
-    (cQ : (Q : Set ℕ).Pairwise Nat.Coprime)
-    (heq : 1 = (∑ p ∈ P, (p : ℚ)⁻¹) * (∑ q ∈ Q, (q : ℚ)⁻¹)) : 59 ≤ (P ∪ Q).card :=
-  card_floor ⟨pos_of_variant (fun h => h1 (Finset.mem_union_left _ h)) hcP cP, cP⟩
-    ⟨pos_of_variant (fun h => h1 (Finset.mem_union_right _ h)) hcQ cQ, cQ⟩ h1 heq.symm
-
-/-- Cross-check: the same argument gives the 59-prime half of the upstream `erdos_307.barrier`
-(Bonfioli), with no `Q.Nonempty` hypothesis. -/
-theorem prime_card_floor {P Q : Finset ℕ} (hP : ∀ p ∈ P, p.Prime) (hQ : ∀ q ∈ Q, q.Prime)
-    (heq : 1 = (∑ p ∈ P, (p : ℚ)⁻¹) * (∑ q ∈ Q, (q : ℚ)⁻¹)) : 59 ≤ (P ∪ Q).card := by
-  refine card_floor (admissible_of_primes hP) (admissible_of_primes hQ) ?_ heq.symm
-  intro h
-  rcases Finset.mem_union.1 h with h | h
-  · exact Nat.not_prime_one (hP 1 h)
-  · exact Nat.not_prime_one (hQ 1 h)
-
 end OMA.Phillips307
 
 -- ===== Erdos307/Square.lean =====
@@ -484,22 +389,6 @@ theorem square_pm_of_one_notMem (hP : Admissible P) (hQ : Admissible Q) (h1 : 1 
     IsSquare (A (P ∪ Q) + 2 * M (P ∪ Q)) ∧ IsSquare ((A (P ∪ Q) : ℤ) - 2 * M (P ∪ Q)) := by
   obtain ⟨h1', h2'⟩ := square_pm hP hQ (disjoint_of_solution hP hQ h1 heq) heq
   exact ⟨⟨M P + M Q, by rw [h1']; ring⟩, ⟨(M P : ℤ) - M Q, by rw [h2']; ring⟩⟩
-
-/-- **Prime form:** for a solution in primes and `n = ∏ (P ∪ Q)`, both `n' + 2n` and `n' − 2n` are
-perfect squares, `n'` the arithmetic derivative. -/
-theorem prime_square (hP : ∀ p ∈ P, p.Prime) (hQ : ∀ q ∈ Q, q.Prime)
-    (heq : (∑ a ∈ P, (a : ℚ)⁻¹) * (∑ b ∈ Q, (b : ℚ)⁻¹) = 1) :
-    IsSquare (sqfDeriv (M (P ∪ Q)) + 2 * M (P ∪ Q)) ∧
-      IsSquare ((sqfDeriv (M (P ∪ Q)) : ℤ) - 2 * M (P ∪ Q)) := by
-  have hU : ∀ x ∈ P ∪ Q, x.Prime := by
-    intro x hx
-    rcases Finset.mem_union.1 hx with h | h
-    · exact hP x h
-    · exact hQ x h
-  rw [sqfDeriv_M hU]
-  refine square_pm_of_one_notMem (admissible_of_primes hP) (admissible_of_primes hQ) ?_ heq
-  intro h
-  exact Nat.not_prime_one (hU 1 h)
 
 /-! ## The closing lemma -/
 
@@ -775,16 +664,6 @@ lemma dev_insert2 {P Q : Finset ℕ} {x y : ℕ} (hP : ∀ a ∈ P, 0 < a) (hx :
   push_cast
   ring
 
-/-- The thin-strip identity behind the halving mechanism:
-`Dev·Dev′ = (Dev·x − E)(Dev·y − E) − E²` with `E = A(Q)·M(P)`. -/
-lemma dev_mul_dev_insert2 {P Q : Finset ℕ} {x y : ℕ} (hP : ∀ a ∈ P, 0 < a) (hx : 0 < x)
-    (hy : 0 < y) (hxy : x ≠ y) (hxP : x ∉ P) (hyP : y ∉ P) :
-    Dev P Q * Dev (insert x (insert y P)) Q =
-      (Dev P Q * x - (A Q : ℤ) * M P) * (Dev P Q * y - (A Q : ℤ) * M P) -
-        ((A Q : ℤ) * M P) ^ 2 := by
-  rw [dev_insert2 hP hx hy hxy hxP hyP]
-  ring
-
 lemma not_mem_of_coprime_M {S : Finset ℕ} {x : ℕ} (hx1 : 1 < x) (h : Nat.Coprime x (M S)) :
     x ∉ S := by
   intro hx
@@ -859,45 +738,6 @@ lemma good_two_three : Good {2} {3} := by
     decide
   · simp [Dev, M, A]
 
-/-- **Main theorem.** The descent hypothesis implies the open coprime / 1-excluded variant of
-Erdős #307. -/
-theorem coprime_one_notMem_of_descent (H : DescentHyp) : CoprimeOneNotMem := by
-  have key : ∀ n : ℕ, ∀ P Q : Finset ℕ, Good P Q → Dev P Q = n → CoprimeOneNotMem := by
-    intro n
-    induction n using Nat.strong_induction_on with
-    | _ n ih =>
-      intro P Q hG hn
-      by_cases hn1 : n = 1
-      · exact closes_of_dev_one hG (by rw [hn, hn1]; norm_num)
-      · have hD := hG.2.2.2.2.2.2
-        have hgt : 1 < Dev P Q := by rw [hn] at hD ⊢; omega
-        obtain ⟨x, y, hx1, hy1, hxy, hxM, hyM, hcxy, hpos, hlt⟩ := H P Q hG hgt
-        have hG' := good_extend hG hx1 hy1 hxy hxM hyM hcxy hpos
-        have hnat := Int.toNat_of_nonneg hpos.le
-        refine ih (Dev (insert x (insert y P)) Q).toNat ?_ _ Q hG' hnat.symm
-        omega
-  exact key _ {2} {3} good_two_three (Int.toNat_of_nonneg good_two_three.2.2.2.2.2.2.le).symm
-
-/-- **Sanity check: the unrestricted `DescentHyp` is FALSE**, so `coprime_one_notMem_of_descent`
-is vacuous. At `({2}, {3})` (`Dev = 5`), new elements must be coprime to 6, so they are ≥ 5 and
-`Dev′ = 5xy − 2(x + y) ≥ 105`. The halving mechanism only operates near a solution; see
-`DescentHypBelow`. -/
-theorem not_descentHyp : ¬ DescentHyp := by
-  intro H
-  have hgt : 1 < Dev {2} {3} := by simp [Dev, M, A]
-  obtain ⟨x, y, hx1, hy1, hxy, hxM, hyM, -, -, hlt⟩ := H {2} {3} good_two_three hgt
-  have hxP : x ∉ ({2} : Finset ℕ) := not_mem_of_coprime_M hx1
-    (Nat.Coprime.coprime_dvd_right (dvd_mul_right _ _) hxM)
-  have hyP : y ∉ ({2} : Finset ℕ) := not_mem_of_coprime_M hy1
-    (Nat.Coprime.coprime_dvd_right (dvd_mul_right _ _) hyM)
-  rw [dev_insert2 (by simp) (by omega) (by omega) hxy hxP hyP] at hlt
-  have h5 : Dev {2} {3} = 5 := by simp [Dev, M, A]
-  have hA : (A {3} : ℤ) * M {2} = 2 := by simp [M, A]
-  rw [h5, hA] at hlt
-  have hx2 : (2 : ℤ) ≤ x := by exact_mod_cast hx1
-  have hy2 : (2 : ℤ) ≤ y := by exact_mod_cast hy1
-  nlinarith
-
 /-- **Near-solution descent hypothesis.** Restricted to good states with deviation ratio
 `Dev / (M(P)·M(Q)) ≤ 1/K`, a class closed under the descent step (`Dev′ < Dev` while the
 products grow). This is where Gemini's halving mechanism lives. -/
@@ -907,65 +747,7 @@ def DescentHypBelow (K : ℕ) : Prop :=
       Nat.Coprime y (M P * M Q) ∧ Nat.Coprime x y ∧
       0 < Dev (insert x (insert y P)) Q ∧ Dev (insert x (insert y P)) Q < Dev P Q
 
-/-- **Conditional existence (non-vacuous form).** If some good state lies in the near-solution
-class `Dev·K ≤ M(P)M(Q)`, and every state of that class descends, then the open coprime variant
-of Erdős #307 holds. -/
-theorem coprime_one_notMem_of_descentBelow (K : ℕ) (H : DescentHypBelow K)
-    (P0 Q0 : Finset ℕ) (hG0 : Good P0 Q0) (hK0 : Dev P0 Q0 * K ≤ (M P0 : ℤ) * M Q0) :
-    CoprimeOneNotMem := by
-  have key : ∀ n : ℕ, ∀ P Q : Finset ℕ, Good P Q → Dev P Q * K ≤ (M P : ℤ) * M Q →
-      Dev P Q = n → CoprimeOneNotMem := by
-    intro n
-    induction n using Nat.strong_induction_on with
-    | _ n ih =>
-      intro P Q hG hK hn
-      by_cases hn1 : n = 1
-      · exact closes_of_dev_one hG (by rw [hn, hn1]; norm_num)
-      · have hD := hG.2.2.2.2.2.2
-        have hgt : 1 < Dev P Q := by rw [hn] at hD ⊢; omega
-        obtain ⟨x, y, hx1, hy1, hxy, hxM, hyM, hcxy, hpos, hlt⟩ := H P Q hG hgt hK
-        have hG' := good_extend hG hx1 hy1 hxy hxM hyM hcxy hpos
-        -- the class is closed: Dev′·K < Dev·K ≤ M(P)M(Q) ≤ M(P′)M(Q)
-        have hxP : x ∉ P := not_mem_of_coprime_M hx1
-          (Nat.Coprime.coprime_dvd_right (dvd_mul_right _ _) hxM)
-        have hyP : y ∉ P := not_mem_of_coprime_M hy1
-          (Nat.Coprime.coprime_dvd_right (dvd_mul_right _ _) hyM)
-        have hxyP : x ∉ insert y P := by
-          simp only [Finset.mem_insert, not_or]; exact ⟨hxy, hxP⟩
-        have hM' : M (insert x (insert y P)) = x * (y * M P) := by
-          rw [M_insert hxyP, M_insert hyP]
-        have hMP : 0 < M P := M_pos hG.1.1
-        have hMQ : 0 < M Q := M_pos hG.2.1.1
-        have hgrow : (M P : ℤ) * M Q ≤ (M (insert x (insert y P)) : ℤ) * M Q := by
-          rw [hM']
-          have h1 : (M P : ℤ) ≤ (x : ℤ) * (y * M P) := by
-            have : (1 : ℤ) ≤ (x : ℤ) * y := by
-              have hx' : (1 : ℤ) ≤ x := by exact_mod_cast hx1.le
-              have hy' : (1 : ℤ) ≤ y := by exact_mod_cast hy1.le
-              nlinarith
-            have hm : (0 : ℤ) ≤ M P := by exact_mod_cast hMP.le
-            nlinarith
-          push_cast
-          exact mul_le_mul_of_nonneg_right h1 (by exact_mod_cast hMQ.le)
-        have hK' : Dev (insert x (insert y P)) Q * K ≤
-            (M (insert x (insert y P)) : ℤ) * M Q := by
-          have hk : (0 : ℤ) ≤ K := by exact_mod_cast Nat.zero_le K
-          nlinarith
-        have hnat := Int.toNat_of_nonneg hpos.le
-        refine ih (Dev (insert x (insert y P)) Q).toNat ?_ _ Q hG' hK' hnat.symm
-        omega
-  exact key _ P0 Q0 hG0 hK0 (Int.toNat_of_nonneg hG0.2.2.2.2.2.2.le).symm
-
 /-! ## The `Deep` class (Gemini's refinement) and arbitrary finite extensions -/
-
-/-- **Local obstruction (Gemini, 2026-11-24).** If a prime `p` divides both `M(P)` and `A(Q)`, it
-divides `Dev` for every extension of `P`, so one-sided descent can never reach `Dev = 1`. `Deep`
-therefore requires `Coprime (M P) (A Q)`. -/
-lemma dvd_dev_of_dvd {P Q : Finset ℕ} {p : ℕ} (hP : p ∣ M P) (hQ : p ∣ A Q) :
-    (p : ℤ) ∣ Dev P Q := by
-  unfold Dev
-  exact dvd_sub (Dvd.dvd.mul_left (by exact_mod_cast hP) _)
-    (Dvd.dvd.mul_right (by exact_mod_cast hQ) _)
 
 /-- Deep near-solution states: good, `σ(Q) ≥ 1`, no local obstruction, large, and
 `Dev² ≤ M(P)M(Q)`, so the halving start point `q₀ ≥ √M`. Closed under descent. -/
@@ -1081,20 +863,6 @@ def EgyptHypDeep (M₀ : ℕ) : Prop :=
       0 < (M S : ℤ) * Dev P Q - ((A Q : ℤ) * M P) * A S ∧
       (M S : ℤ) * Dev P Q - ((A Q : ℤ) * M P) * A S < Dev P Q
 
-theorem descentHypDeep_of_egypt {M₀ : ℕ} (H : EgyptHypDeep M₀) : DescentHypDeep M₀ := by
-  intro P Q hD hgt
-  obtain ⟨S, hS, hSc, h1, h2⟩ := H P Q hD hgt
-  refine ⟨S, hS, hSc, ?_, ?_⟩ <;>
-  · have hdisj : Disjoint P S := by
-      rw [Finset.disjoint_left]
-      intro a haP haS
-      have hc : Nat.Coprime a (M P) := Nat.Coprime.coprime_dvd_right
-        (Dvd.intro (M Q * A Q) (by ring)) (hS a haS).2
-      have := Nat.Coprime.eq_one_of_dvd hc (Finset.dvd_prod_of_mem (fun b => b) haP)
-      have := (hS a haS).1
-      omega
-    rwa [dev_union hD.1.1.1 (fun s hs => by have := (hS s hs).1; omega) hdisj]
-
 /-! ## A proved special case: the greedy element -/
 
 /-- In a deep state, `Dev` and `E = A(Q)·M(P)` share no prime factor. -/
@@ -1191,24 +959,6 @@ theorem descentHypDeep_of_hard {M₀ : ℕ} (H : EgyptHypHard M₀) : DescentHyp
       Nat.Coprime (A Q * M P / (Dev P Q).toNat + 1) (M P * M Q * A Q)
   · exact greedy_descends hD hgt hg.1 hg.2
   · exact H P Q hD hgt hg
-
-/-- **Headline.** The open coprime / 1-excluded variant of Erdős #307 follows from the descent
-hypothesis at *hard* deep states only (those whose greedy element is not admissible), given one
-deep seed. Easy states are handled unconditionally by `greedy_descends`. -/
-theorem coprime_one_notMem_of_hard (M₀ : ℕ) (H : EgyptHypHard M₀) (P0 Q0 : Finset ℕ)
-    (h0 : Deep M₀ P0 Q0) : CoprimeOneNotMem :=
-  coprime_one_notMem_of_descentDeep M₀ (descentHypDeep_of_hard H) P0 Q0 h0
-
-/-- Gemini's halving form (`Dev′ < Dev/2`) is a special case of the descent hypothesis. -/
-theorem descentHyp_of_halving
-    (H : ∀ P Q : Finset ℕ, Good P Q → 1 < Dev P Q →
-      ∃ x y : ℕ, 1 < x ∧ 1 < y ∧ x ≠ y ∧ Nat.Coprime x (M P * M Q) ∧
-        Nat.Coprime y (M P * M Q) ∧ Nat.Coprime x y ∧
-        0 < Dev (insert x (insert y P)) Q ∧ 2 * Dev (insert x (insert y P)) Q < Dev P Q) :
-    DescentHyp := by
-  intro P Q hG hgt
-  obtain ⟨x, y, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H P Q hG hgt
-  exact ⟨x, y, h1, h2, h3, h4, h5, h6, h7, by linarith⟩
 
 end OMA.Phillips307
 

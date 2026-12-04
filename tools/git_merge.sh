@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merge an accepted pull request with git, when GitHub's merge API refuses this workflow's token ("Resource not
 # accessible by integration": #7514, #7562, #7031, ... were accepted on 27 November and never merged).
-# Called by tools/verdict_one.sh after every one of its checks passed (one-file rule from the merge ref, head pinned,
+# Called by tools/verdict_one.sh after every one of its checks passed (one-file rule from the head or merge ref, head pinned,
 # trusted re-lint, shortest-proof rule); trusted: it never runs pull request code. Each merge is one commit on top of
 # main whose tree is main's plus exactly the checked file (the blob at HEAD_SHA), with the pull request's head as second
 # parent, so GitHub marks the pull request merged (its head becomes part of main); the commit is checked to change that
@@ -18,8 +18,19 @@
 # Prints the new commit on success. Exit 2: not merged for a rule (already on main, not shorter), 1: failure.
 # Needs: REPO PR HEAD_SHA FPATH MODE (new|replace) TITLE; base/ (a checkout of main whose credentials can push).
 set -uo pipefail
+# Start of this merge step, before the head check and the per-file lock (which can wait up to 600 s): the request's
+# name carries it, so a leader can tell how much of the worker's 900 s is already gone (request_can_wait).
+GM_T0NS=$(date +%s%N)
 G="git -C base"
 fail() { echo "$1" >&2; exit "${2:-1}"; }
+if [[ -r base/tools/merger_spacing.sh ]]; then
+  source base/tools/merger_spacing.sh
+elif [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+  exit 3
+else
+  writer_transport() { "$@"; }
+  writer_pacing_ready() { return 0; }
+fi
 [[ "$PR" =~ ^[0-9]+$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || fail "bad arguments"
 [[ "$MODE" = new || "$MODE" = replace ]] || fail "bad mode"
 printf '%s' "$FPATH" | grep -Eq "^(proofs|reductions|statements)/[A-Za-z0-9_.'-]+\.lean$" || fail "bad path"
@@ -52,6 +63,12 @@ verify_current_head() {
 verify_current_head || fail "the pull request's head moved"
 $G cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null || $G fetch -q --no-tags --depth 1 origin "refs/pull/$PR/head" || fail "cannot fetch the head"
 BLOB=$($G rev-parse "$HEAD_SHA:$FPATH" 2>/dev/null) || fail "the file is not in the head"
+# The title goes into a commit on main written by github-actions[bot], the identity tools/site_batch.sh's landings carry
+# too (and the single-parent fallback below has their shape). So it is one line: CR, LF and every other control
+# character become spaces (a title cannot add a body, a "Receipt:" line or a subject of its own), and a title that
+# reads like a site landing ("[site] ...", which tools/verdict_one.sh never merges) gives way to the file's path.
+TITLE=$(printf '%s' "${TITLE:-}" | LC_ALL=C tr '\001-\037\177' ' ' | LC_ALL=C sed -E 's/ +/ /g; s/^ //; s/ $//')
+shopt -s nocasematch; [[ $TITLE == '[site]'* ]] && TITLE=""; shopt -u nocasematch
 MSG="${TITLE:-$FPATH} (#$PR)"
 ID=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
 # one merge of a given file at a time on this runner (the merger works several pull requests at once, oldest first):
@@ -62,13 +79,28 @@ exec 8> /tmp/oma-git-merge-main.lock
 # What GitHub answers when main moved under a push (start again on the new main). Not "rejected" alone: a refusal such
 # as a missing permission also says "[remote rejected] ... main" and retrying it ten times changes nothing.
 RACE="fetch first|non-fast-forward|failed to update ref|cannot lock|incorrect old value"
+# GitHub's own ref transaction failing ("[remote rejected] main (fatal error in commit_refs)"; 30 Nov from ~22:55, while
+# GitHub was degraded). Not a rule and not a policy: the update may even have landed. Confirm main against the commit
+# just sent; if it is not there, retry the same request on the live main (a few times) instead of handing a whole group
+# back to one-by-one merges or turning a merge into a single-parent commit that closes the pull request.
+REFS_FAIL="fatal error in commit_refs"
+# A push or fetch that GitHub leaves hanging must not hold the main lock until every waiting slot hits its 900 s limit
+# (1 Dec 11:12-11:36: a group push hung ~20 min, every slot timed out, then the push landed). Bounded here; a timed-out
+# push is treated like a lost answer: confirmed against live main, else retried or handed back.
+PUSH_TIMEOUT=150 FETCH_TIMEOUT=90
+refs_landed() {  # $1: the commit just pushed. True when main is exactly that commit now.
+  local live
+  live=$(timeout 15 $G ls-remote --refs origin refs/heads/main 2>/dev/null | cut -f1) || return 1
+  [[ -n $live && $live == "$1" ]]
+}
 
 # The one-by-one merge (v1), used when the group commit hands a request back.
 merge_alone() {
-  local TRY C OUT MAIN CHANGES TREE RES
+  local TRY C OUT MAIN CHANGES TREE RES PRC
   for TRY in 1 2 3 4 5 6 7 8 9 10; do
     flock -w 900 8 || fail "main locked"
-    $G fetch -q --no-tags --depth 1 origin main || { flock -u 8; sleep 5; continue; }
+    writer_pacing_ready || fail "writer cooldown" 3
+    timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin main || { flock -u 8; sleep 5; continue; }
     MAIN=$($G rev-parse FETCH_HEAD)
     if $G cat-file -e "$MAIN:$FPATH" 2>/dev/null; then
       [ "$MODE" = replace ] || fail "already on main" 2
@@ -82,13 +114,27 @@ merge_alone() {
     CHANGES=$($G diff-tree -r --name-status "$MAIN" "$TREE")
     [ "$CHANGES" = "$(printf 'A\t%s' "$FPATH")" ] || [ "$CHANGES" = "$(printf 'M\t%s' "$FPATH")" ] || fail "unexpected change: $CHANGES"
     C=$($G "${ID[@]}" commit-tree "$TREE" -p "$MAIN" -p "$HEAD_SHA" -m "$MSG") || fail "cannot commit"
-    if OUT=$($G -c push.negotiate=true push -q origin "$C:refs/heads/main" 2>&1); then echo "$C"; exit 0; fi
+    if OUT=$(writer_transport timeout -k 5 "$PUSH_TIMEOUT" $G -c push.negotiate=true push -q origin "$C:refs/heads/main" 2>&1); then echo "$C"; exit 0
+    else PRC=$?; [[ $PRC == 124 || $PRC == 137 ]] && OUT+=" (push timed out after ${PUSH_TIMEOUT} s)"; fi
+    if [[ $OUT == *"push timed out after"* ]]; then
+      # Never fall through to the single-parent push after a timeout: the two-parent push may still land.
+      if refs_landed "$C"; then echo "$C"; exit 0; fi
+      echo "push: timed out, retrying on the live main" >&2
+      flock -u 8; sleep 10; continue
+    fi
+    if [[ $OUT == *"$REFS_FAIL"* ]]; then
+      if refs_landed "$C"; then echo "$C"; exit 0; fi
+      echo "push: GitHub ref update failed, retrying" >&2
+      flock -u 8; sleep 10; continue
+    fi
     if printf '%s' "$OUT" | grep -qiE "$RACE"; then
       flock -u 8; sleep 1; continue
     fi
     echo "two-parent push refused: ${OUT:0:200}" >&2
     C=$($G "${ID[@]}" commit-tree "$TREE" -p "$MAIN" -m "$MSG") || fail "cannot commit"
-    if OUT=$($G push -q origin "$C:refs/heads/main" 2>&1); then
+    writer_pacing_ready || fail "writer cooldown" 3
+    if OUT=$(writer_transport timeout -k 5 "$PUSH_TIMEOUT" $G push -q origin "$C:refs/heads/main" 2>&1) ||
+       { PRC=$?; [[ $PRC == 124 || $PRC == 137 ]] && refs_landed "$C"; }; then
       gh api -X PATCH "repos/$REPO/pulls/$PR" -f state=closed >/dev/null 2>&1 || true
       echo "$C"; exit 0
     fi
@@ -100,8 +146,18 @@ merge_alone() {
 [ -n "${OMA_MERGE_ALONE:-}" ] && merge_alone
 
 # --- group commit ---
+# A new file already present on the advertised main cannot join this group.
+# The cached tree is a hint. A changed or unreadable main goes to the usual
+# writer, which applies the rule again under the lock. Replacements need its
+# length comparison. Exit 2 also lets the caller recover an earlier own merge.
+if [[ $MODE == new ]] &&
+   checked_main=$($G rev-parse --verify refs/remotes/origin/main 2>/dev/null || $G rev-parse --verify HEAD 2>/dev/null) &&
+   listed=$(GIT_NO_LAZY_FETCH=1 $G ls-tree --name-only "$checked_main" -- "$FPATH" 2>/dev/null) &&
+   [[ $listed == "$FPATH" ]] && refs_landed "$checked_main"; then
+  fail "already on main" 2
+fi
 Q=/tmp/oma-merge-spool; mkdir -p "$Q/req" "$Q/res"
-RID="$(date +%s%N).$PR.$$"
+RID="$GM_T0NS.$PR.$$"
 # The leader takes this head from this slot's own repository (a local fetch, a fraction of a second) instead of
 # fetching it from GitHub again: the ref below points at it, and the request gives the repository's path.
 $G update-ref "refs/oma/req/$PR" "$HEAD_SHA" 2>/dev/null || true
@@ -121,7 +177,7 @@ if [[ -n ${GITHUB_WORKSPACE:-} && -r "$GITHUB_WORKSPACE/base/.github/merger-writ
     begin_writer_handoff "$GITHUB_WORKSPACE" "$PWD/writer-waiting" "$LIMIT" || :
   fi
 fi
-trap 'rm -f -- "$Q/req/.$RID" "$Q/req/$RID" "$PWD/writer-waiting"' EXIT
+trap 'rm -f -- "$Q/req/.$RID" "$Q/req/$RID" "$Q/req/.rq.$RID" "$Q/res/.alone.$RID" "$PWD/writer-waiting"' EXIT
 if ! { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$PR" "$HEAD_SHA" "$FPATH" "$MODE" "$$" \
           "$(printf '%s' "$MSG" | base64 -w0)" "$MYREPO" > "$Q/req/.$RID" &&
        mv "$Q/req/.$RID" "$Q/req/$RID"; }; then
@@ -326,8 +382,8 @@ prepare_group() {
         { [ "$SRC" != - ] && [ -d "$SRC" ] && $G fetch -q --no-tags --depth 1 "file://$SRC" "refs/oma/req/$P" 2>/dev/null; } || HEADS+=("refs/pull/$P/head")
       done
     fi
-    $G fetch -q --no-tags --depth 1 origin "+refs/heads/main:refs/oma/main" "${HEADS[@]}" 2>/dev/null \
-      || $G fetch -q --no-tags --depth 1 origin "+refs/heads/main:refs/oma/main" || return 1
+    timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin "+refs/heads/main:refs/oma/main" "${HEADS[@]}" 2>/dev/null \
+      || timeout -k 5 "$FETCH_TIMEOUT" $G fetch -q --no-tags --depth 1 origin "+refs/heads/main:refs/oma/main" || return 1
   fi
   MAIN=$($G rev-parse refs/oma/main); TIP=$MAIN; T1=$(date +%s.%N)
   BUILDER=index
@@ -340,6 +396,62 @@ log_individual_fallback() {
   local log="${GITHUB_WORKSPACE:-}/merger_out.txt" slot="${PWD##*/work_}"
   [[ -n ${GITHUB_WORKSPACE:-} && -f $log && $slot =~ ^[1-9][0-9]*$ ]] || return 0
   printf '%s writer fallback: %d/%d individual, slot=%s, builder=%s, reason=%s\n' \
+    "$(date -u +%H:%M:%S)" "$1" "${#REQS[@]}" "$slot" "$BUILDER" "$2" >> "$log" || :
+}
+
+# A group push refused for transport ("timed out", "RPC failed", "hung up") that did not land on main used to hand the
+# whole group back to merge_alone: one unpaced push per merge, one after another under the main lock (~12 s each).
+# Now, and only for that reason, the group can stay in the spool for the next paced leader instead, all or nothing:
+# either every merge the push carried can wait and nothing at all goes alone (the spacing clock is stamped), or nothing
+# is kept and nothing is stamped, exactly as before. A merge handed back alone therefore never waits behind a gap this
+# starts. Attempts exhausted by a moving main (review_vote.py commits), refused pushes and handed-off groups are
+# unchanged. A chain that lands late is found by the next leader's fetch (RULE "already on main" or "not shorter"),
+# and verdict_one.sh then credits the pull request's own landed commit.
+# A request can wait when, measured from the start of its git_merge.sh (its name), the ~90 s its worker spent before
+# that, the gap, one more full attempt by the next leader (fetch, push, check) and 120 s for a merge alone still fit
+# inside the worker's 900 s limit: age + gap < 420 s. At the 480 s gap nothing can wait, so nothing is kept (the push
+# gap file decides whether this ever applies). Each request is kept at most once (.rq marker), so a second transport
+# failure hands it back as before.
+request_can_wait() {  # $1: request name, "<epoch ns>.<pr>.<pid>[.handoff]"
+  local born=${1%%.*} now
+  born=${born:0:10}; now=$(date +%s)
+  [[ $born =~ ^[1-9][0-9]{9}$ && ${gap:-} =~ ^[0-9]+$ && ! -e "$Q/req/.rq.$1" ]] &&
+    (( now - born + 90 + 10#$gap + FETCH_TIMEOUT + PUSH_TIMEOUT + 30 + 120 < 900 ))
+}
+# True while a request handed back alone may still need the main lock: its result is unread, or its worker (alive,
+# the pid in its name) marked that it went to merge_alone.
+alone_pending() {
+  local f name s
+  for f in "$Q"/res/[0-9]* "$Q"/res/.alone.*; do
+    [[ -f $f ]] || continue
+    name=${f##*/}
+    if [[ $name == .alone.* ]]; then
+      name=${name#.alone.}
+    else
+      s=; IFS=$'\t' read -r s _ < "$f" 2>/dev/null
+      case "$s" in OK|JOURNALED|RULE|DEFER|FAIL) continue ;; esac
+    fi
+    name=${name#*.*.}; name=${name%%.*}
+    [[ $name =~ ^[1-9][0-9]*$ ]] && kill -0 "$name" 2>/dev/null && return 0
+  done
+  return 1
+}
+group_can_wait() {  # holding the main lock, after a transport refusal that did not land; reads gm_results
+  local r s x ok=0
+  alone_pending && return 1
+  while IFS=$'\t' read -r r s x; do
+    case "$s" in
+      OK) request_can_wait "$r" || return 1; ok=$((ok + 1)) ;;
+      RULE|FAIL) ;;
+      *) return 1 ;;
+    esac
+  done < gm_results
+  (( ok > 0 ))
+}
+log_group_requeue() {
+  local log="${GITHUB_WORKSPACE:-}/merger_out.txt" slot="${PWD##*/work_}"
+  [[ -n ${GITHUB_WORKSPACE:-} && -f $log && $slot =~ ^[1-9][0-9]*$ ]] || return 0
+  printf '%s writer requeue: %d/%d kept for the next paced group, slot=%s, builder=%s, reason=%s\n' \
     "$(date -u +%H:%M:%S)" "$1" "${#REQS[@]}" "$slot" "$BUILDER" "$2" >> "$log" || :
 }
 
@@ -365,7 +477,8 @@ recover_group_transport() {
   local -a refs=(refs/heads/main) pins=() exclude_heads=()
   local pass retry_note=" retried-push"
   [[ $BUILDER == filtered ]] && mode=$(transport_retry_mode "$slot") || return 1
-  case "$OUT" in *"403"*|*"HTTP 429"*|*"remote rejected"*|*"unpack failed"*|*"non-fast-forward"*|*"protected branch"*) return 1 ;; esac
+  # "403" only as git and curl print it: a bare *403* also matched object ids and temporary paths in the output.
+  case "$OUT" in *"error: 403"*|*"HTTP 403"*|*"HTTP 429"*|*"remote rejected"*|*"unpack failed"*|*"non-fast-forward"*|*"protected branch"*) return 1 ;; esac
   case "$OUT" in *"RPC failed"*|*"hung up unexpectedly"*|*"timed out"*) ;; *) return 1 ;; esac
   for request in "${REQS[@]}"; do
     IFS=$'\t' read -r pr head rest < "$Q/req/$request" || return 1
@@ -420,8 +533,8 @@ publish_group_receipt() {
   # exact base on the server, so the update can only be a fast-forward.
   # Record the attempt before opening transport. A lost response or timeout
   # must not let the next leader immediately start another push.
-  date +%s > /tmp/oma-last-group-push || return 1
-  if OUT=$(timeout -k 5 35 $G -c push.negotiate=true push -q --atomic "--force-with-lease=refs/heads/main:$MAIN" origin \
+  [[ ${OMA_WRITER_SPACING:-} == 1 ]] || date +%s > /tmp/oma-last-group-push || return 1
+  if OUT=$(writer_transport timeout -k 5 35 $G -c push.negotiate=true push -q --atomic "--force-with-lease=refs/heads/main:$MAIN" origin \
         "$TIP:refs/heads/main" "$receipt:$ref" 2>&1); then
     transfer_note=" journaled"
     return 0
@@ -430,7 +543,7 @@ publish_group_receipt() {
     transfer_note=" journal-confirmed"
     return 0
   fi
-  date +%s > /tmp/oma-last-group-push
+  [[ ${OMA_WRITER_SPACING:-} == 1 ]] || date +%s > /tmp/oma-last-group-push
   return 1
 }
 
@@ -444,8 +557,8 @@ guard_handoff_group() {
 # The leader, holding the main lock: every live request in the spool (oldest first, at most MAXCHAIN) in one push.
 lead() {
   local TRY REQS R P H F M PID B64 SRC MAIN TIP C TREE CHANGES RES OUT HEADS INDEX_TIP BUILDER N=0 IDX="$PWD/gm_index_lead"
-  local stage="$PWD/gm-filtered.git" transfer_note="" complete_objects=0 individual reason push_refused
-  local handoff_request request_is_handoff gap last wait_s
+  local stage="$PWD/gm-filtered.git" transfer_note="" complete_objects=0 individual kept reason push_refused
+  local handoff_request request_is_handoff gap last wait_s refs_retries=0
   local leader_slot="${PWD##*/work_}" publish_status
   [[ $leader_slot =~ ^[1-9][0-9]*$ ]] || leader_slot=unknown
   BUILDER=unprepared
@@ -467,16 +580,26 @@ lead() {
       if (( handoff_request && ${#REQS[@]} == 32 )); then break; fi
     done
     [ "${#REQS[@]}" -gt 0 ] || return 0
-    # Push spacing (29 Nov): ~3,200 merge commits in two hours swamped GitHub's event pipeline for this repository
-    # (no push-triggered workflow ran, dispatches answered 502). At most one group push every PUSH_GAP seconds; the
-    # requests that arrive meanwhile join the same chain. base/.github/merger-push-gap overrides it (0 disables).
-    gap=$(tr -cd '0-9' < base/.github/merger-push-gap 2>/dev/null); gap=${gap:-${OMA_PUSH_GAP:-60}}
-    last=$(cat /tmp/oma-last-group-push 2>/dev/null | tr -cd '0-9'); last=${last:-0}
-    if (( handoff_request && gap < 90 )); then gap=90; fi
-    wait_s=$(( last + gap - $(date +%s) ))
-    if (( wait_s > 0 )); then
-      sleep "$wait_s"
-      continue   # re-read the spool: the chain has grown while we waited
+    if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+      if [[ -e $GITHUB_WORKSPACE/writer-block-main ]]; then
+        finish_group DEFER
+        return 0
+      fi
+      # The dedicated publisher may build while the clock runs. Never sleep
+      # across that clock with the sole writer lock held.
+      writer_pacing_ready || return 0
+    else
+      # Push spacing (29 Nov): ~3,200 merge commits in two hours swamped GitHub's event pipeline for this repository
+      # (no push-triggered workflow ran, dispatches answered 502). At most one group push every PUSH_GAP seconds; the
+      # requests that arrive meanwhile join the same chain. base/.github/merger-push-gap overrides it (0 disables).
+      gap=$(tr -cd '0-9' < base/.github/merger-push-gap 2>/dev/null); gap=${gap:-${OMA_PUSH_GAP:-60}}
+      last=$(cat /tmp/oma-last-group-push 2>/dev/null | tr -cd '0-9'); last=${last:-0}
+      if (( handoff_request && gap < 90 )); then gap=90; fi
+      wait_s=$(( last + gap - $(date +%s) ))
+      if (( wait_s > 0 )); then
+        sleep "$wait_s"
+        continue   # re-read the spool: the chain has grown while we waited
+      fi
     fi
     # main and every head not here yet, in one fetch
     T0=$(date +%s.%N)
@@ -509,8 +632,18 @@ lead() {
           finish_group DEFER
           return 0
         fi
+      elif [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+        # An ambiguous response has consumed this window. Leave the original
+        # rows for review instead of opening a second transport.
+        if ! OUT=$(writer_transport timeout -k 5 "$PUSH_TIMEOUT" env "${push_env[@]}" $G "${push_context[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main" 2>&1); then
+          finish_group DEFER
+          return 0
+        fi
       else
-        OUT=$(env "${push_env[@]}" $G "${push_context[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main" 2>&1) || recover_group_transport || publish_status=1
+        OUT=$(timeout -k 5 "$PUSH_TIMEOUT" env "${push_env[@]}" $G "${push_context[@]}" -c push.negotiate=true push -q origin "$TIP:refs/heads/main" 2>&1) ||
+          { PRC=$?; [[ $PRC == 124 || $PRC == 137 ]] && OUT+=" (push timed out after ${PUSH_TIMEOUT} s)"; false; } || recover_group_transport ||
+          { [[ $OUT == *"$REFS_FAIL"* || $OUT == *"timed out"* || $OUT == *"RPC failed"* || $OUT == *"hung up unexpectedly"* ]] &&
+            refs_landed "$TIP" && transfer_note=" refs-confirmed"; } || publish_status=1
       fi
       if (( publish_status == 0 )); then
         date +%s > /tmp/oma-last-group-push
@@ -522,28 +655,39 @@ lead() {
         complete_objects=1
         echo "filtered transfer: incomplete pack refused, retrying the group" >&2
         continue
+      elif [[ $OUT == *"$REFS_FAIL"* ]] && (( refs_retries < 3 )); then
+        # GitHub's ref update failed and main is not our chain: the whole chain again on the live main, after a pause.
+        refs_retries=$((refs_retries + 1))
+        echo "group push: GitHub ref update failed (try $refs_retries), retrying the group" >&2
+        sleep 10; continue
       elif printf '%s' "$OUT" | grep -qiE "$RACE"; then
         sleep 1; continue   # main moved (a push from elsewhere): the whole chain again on the new main
       else
         case "$OUT" in
           *"shallow update not allowed"*) reason=shallow-update ;;
           *"unpack failed"*|*"missing necessary objects"*) reason=incomplete-pack ;;
-          *"403"*|*"protected branch"*|*"repository rule"*) reason=policy-refusal ;;
+          *"error: 403"*|*"HTTP 403"*|*"protected branch"*|*"repository rule"*) reason=policy-refusal ;;
           *"timed out"*|*"RPC failed"*|*"hung up unexpectedly"*) reason=transport ;;
           *) reason=other-refusal ;;
         esac
         echo "group push refused: ${OUT:0:200}" >&2
         push_refused=1
+        # A transport refusal whose chain is not on main (checked just above): the next paced group, all or nothing.
+        if [[ $reason == transport ]] && (( ! handoff_request )) && [[ ${OMA_WRITER_SPACING:-} != 1 ]] && group_can_wait; then
+          push_refused=2; date +%s > /tmp/oma-last-group-push
+        fi
       fi
     fi
-    individual=0
+    individual=0; kept=0
     while IFS=$'\t' read -r R S X; do
+      if (( push_refused == 2 )) && [[ $S == OK ]]; then : > "$Q/req/.rq.$R"; kept=$((kept + 1)); continue; fi
       if (( push_refused )) && [[ $S == OK ]]; then S=ALONE; X=-; fi
       [[ $S != ALONE ]] || individual=$((individual + 1))
       if [[ $S == OK && $transfer_note == *journal* ]]; then S=JOURNALED; fi
       printf '%s\t%s\n' "$S" "$X" > "$Q/res/.$R"; mv "$Q/res/.$R" "$Q/res/$R"; rm -f "$Q/req/$R"
     done < gm_results
     (( individual == 0 )) || log_individual_fallback "$individual" "$reason"
+    (( kept == 0 )) || log_group_requeue "$kept" "$reason"
     return 0
   done
   if (( handoff_request )); then
@@ -562,15 +706,34 @@ finish_group() {
   done
 }
 
-for ROUND in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  if ! flock -w 900 8; then
+# Wait for the main lock in short slices and look for this request's result between them. The leader writes each
+# result atomically (mv), so it can be read without the lock. Before, a slot whose merge had just landed still waited
+# for the lock to read its result, and a new leader that took the lock first held it through the whole next push gap
+# (1 Dec: at 300 s that came within ~90 s of the 900 s worker limit; landed merges then timed out and were redone).
+# 0: lock held; 1: result ready without the lock; 2: no lock and no result after 900 s.
+wait_main_lock() {
+  local waited=0
+  until flock -w 5 8; do
+    [ -f "$Q/res/$RID" ] && return 1
+    waited=$(( waited + 5 ))
+    (( waited < 900 )) || return 2
+  done
+  return 0
+}
+for (( ROUND=1; ROUND<=12; ROUND++ )); do
+  wait_main_lock; GOT=$?
+  if (( GOT == 2 )); then
     [[ $RID != *.handoff ]] || fail "handed-off review is still waiting for the writer" 3
     rm -f "$Q/req/$RID"; fail "main locked"
   fi
-  [ -f "$Q/res/$RID" ] || lead
+  LOCKED=0
+  if (( GOT == 0 )); then LOCKED=1; [ -f "$Q/res/$RID" ] || lead; fi
   if [ -f "$Q/res/$RID" ]; then
-    IFS=$'\t' read -r S X < "$Q/res/$RID"; rm -f "$Q/res/$RID"
-    flock -u 8
+    IFS=$'\t' read -r S X < "$Q/res/$RID"
+    # Handed back alone: say so before the result disappears, so no leader starts a requeue gap meanwhile.
+    case "$S" in OK|JOURNALED|RULE|DEFER|FAIL) ;; *) : > "$Q/res/.alone.$RID" ;; esac
+    rm -f "$Q/res/$RID"
+    (( LOCKED )) && flock -u 8
     if [[ $RID == *.handoff ]]; then
       case "$S" in JOURNALED|RULE) ;; *) fail "handed-off review needs the ordinary retry queue" 3 ;; esac
     fi
@@ -583,9 +746,14 @@ for ROUND in 1 2 3 4 5 6 7 8 9 10 11 12; do
       *) merge_alone ;;
     esac
   fi
-  flock -u 8
+  (( LOCKED )) && flock -u 8
+  if [[ ${OMA_WRITER_SPACING:-} == 1 ]]; then
+    # The outer verdict timeout bounds a wait. Keep the registered request
+    # while another publisher owns this window, without occupying its lock.
+    if ! writer_pacing_ready; then ROUND=0; sleep 2; fi
+  fi
 done
 if [[ $RID == *.handoff ]]; then
   fail "handed-off review is still waiting for the writer" 3
 fi
-rm -f "$Q/req/$RID"; merge_alone
+rm -f "$Q/req/$RID"; : > "$Q/res/.alone.$RID"; merge_alone

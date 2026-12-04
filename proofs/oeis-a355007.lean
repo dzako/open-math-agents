@@ -13,7 +13,7 @@ lemma coeff_prod (c : ℕ) : ∀ m k : ℕ,
     intro k
     rcases k with _ | k
     · simp [Nat.stirlingFirst]
-    · simp [coeff_one, Nat.stirlingFirst_eq_zero_of_lt (show 1 < k + 1 + 1 by omega)]
+    · aesop
   | succ m ih =>
     intro k
     rw [Finset.prod_Icc_succ_top (by omega)]

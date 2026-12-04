@@ -1,81 +1,47 @@
 import OMAStatements.S_mo_366028
 import Mathlib
 
-namespace OMA.P_mo_366028
-
-/-- For every `n` there are `n` positive integers such that the difference of
-any two of them divides the smaller one. -/
-lemma exists_set (n : ℕ) : ∃ S : Finset ℕ, S.card = n ∧ (∀ a ∈ S, 0 < a) ∧
-    ∀ a ∈ S, ∀ b ∈ S, a < b → (b - a) ∣ a := by
-  induction n with
-  | zero => exact ⟨∅, by simp, by simp, by simp⟩
-  | succ n ih =>
-    obtain ⟨S, hc, hpos, hdiv⟩ := ih
-    set L := ∏ s ∈ S, s with hL
-    have hLpos : 0 < L := Finset.prod_pos hpos
-    have hdvdL : ∀ s ∈ S, s ∣ L := fun s hs => Finset.dvd_prod_of_mem _ hs
-    have hnot : L ∉ S.map (addLeftEmbedding L) := by
-      intro h
-      rw [Finset.mem_map] at h
-      obtain ⟨s, hs, hs'⟩ := h
-      have := hpos s hs
-      simp at hs'
-      omega
-    refine ⟨insert L (S.map (addLeftEmbedding L)), ?_, ?_, ?_⟩
-    · rw [Finset.card_insert_of_notMem hnot, Finset.card_map, hc]
-    · intro a ha
-      rw [Finset.mem_insert, Finset.mem_map] at ha
-      rcases ha with rfl | ⟨s, hs, rfl⟩
-      · exact hLpos
-      · simp only [addLeftEmbedding_apply]; omega
-    · intro a ha b hb hab
-      rw [Finset.mem_insert, Finset.mem_map] at ha hb
-      rcases ha with rfl | ⟨s, hs, rfl⟩ <;> rcases hb with rfl | ⟨t, ht, rfl⟩
-      · omega
-      · simp only [addLeftEmbedding_apply] at hab ⊢
-        rw [show L + t - L = t by omega]
-        exact hdvdL t ht
-      · simp only [addLeftEmbedding_apply] at hab
-        omega
-      · simp only [addLeftEmbedding_apply] at hab ⊢
-        have hst : s < t := by omega
-        rw [show L + t - (L + s) = t - s by omega]
-        have h1 := hdiv s hs t ht hst
-        exact Nat.dvd_add (h1.trans (hdvdL s hs)) h1
-
-end OMA.P_mo_366028
+private def g : (n : ℕ) → Fin n → ℕ
+  | 0, i => i.elim0
+  | n + 1, i => Fin.cases (∏ k, g n k) (fun j => (∏ k, g n k) + g n j) i
 
 theorem OMA.solution : type_of% @OMA.S_mo_366028.main := by
-  obtain ⟨S, hc, hpos, hdiv⟩ := OMA.P_mo_366028.exists_set 9
-  let f := S.orderEmbOfFin hc
-  have hf : ∀ i, f i ∈ S := fun i => S.orderEmbOfFin_mem hc i
-  refine ⟨fun i => ((f i : ℕ) : ℝ), ?_, ?_, ?_⟩
-  · intro i j h
-    exact f.injective (Nat.cast_injective h)
-  · intro i
-    have := hpos _ (hf i)
-    simp only [Nat.cast_pos]
-    exact this
-  · intro i j hij t _ ⟨k, hk⟩
-    have hne : (f i : ℕ) ≠ f j := fun h => hij (f.injective h)
-    -- the difference divides the speed of horse `i`
-    have hd : ((f i : ℤ) - (f j : ℤ)) ∣ (f i : ℤ) := by
-      rcases Nat.lt_or_gt_of_ne hne with h | h
-      · have h1 := hdiv _ (hf i) _ (hf j) h
-        have h2 : ((f j - f i : ℕ) : ℤ) ∣ (f i : ℤ) := by exact_mod_cast h1
-        rw [Nat.cast_sub h.le] at h2
-        rw [← neg_dvd, neg_sub]
-        exact h2
-      · have h1 := hdiv _ (hf j) _ (hf i) h
-        have h2 : ((f i - f j : ℕ) : ℤ) ∣ (f j : ℤ) := by exact_mod_cast h1
-        rw [Nat.cast_sub h.le] at h2
-        have h3 : ((f i : ℤ) - (f j : ℤ)) ∣ ((f i : ℤ) - f j) + f j :=
-          dvd_add (dvd_refl _) h2
-        simpa using h3
-    obtain ⟨c, hcd⟩ := hd
-    refine ⟨c * k, ?_⟩
-    have hcd' : ((f i : ℕ) : ℝ) = (((f i : ℤ) - (f j : ℤ)) * c : ℤ) := by
-      rw [← hcd]; simp
-    push_cast at hcd' ⊢
-    rw [hcd', ← hk]
-    ring
+  have hg (n : ℕ) : (∀ i, 0 < g n i) ∧ StrictMono (g n) ∧ ∀ i j, i < j → g n j - g n i ∣ g n i := by
+    induction n with
+    | zero => exact ⟨fun i => i.elim0, fun i => i.elim0, fun i => i.elim0⟩
+    | succ n ih =>
+      obtain ⟨hp, hsm, hdv⟩ := ih
+      let L := ∏ k, g n k
+      have hL : 0 < L := Finset.prod_pos fun k _ => hp k
+      refine ⟨Fin.cases hL fun j => Nat.add_pos_left hL _, fun i j hij => ?_, fun i j hij => ?_⟩
+      · refine Fin.cases (motive := fun i => ∀ j, i < j → g (n + 1) i < g (n + 1) j) (fun j hj => ?_) (fun a j hj => ?_) i j hij
+        · cases j using Fin.cases with
+          | zero => omega
+          | succ b => simp [g, hp b]
+        · cases j using Fin.cases with
+          | zero => exact (Nat.not_lt_zero _ hj).elim
+          | succ b => simp only [g]; exact Nat.add_lt_add_left (hsm (Fin.succ_lt_succ_iff.1 hj)) _
+      · refine Fin.cases (motive := fun i => ∀ j, i < j → g (n + 1) j - g (n + 1) i ∣ g (n + 1) i) (fun j hj => ?_) (fun a j hj => ?_) i j hij
+        · cases j using Fin.cases with
+          | zero => omega
+          | succ b => simpa [g] using Finset.dvd_prod_of_mem _ (Finset.mem_univ b)
+        · cases j using Fin.cases with
+          | zero => exact (Nat.not_lt_zero _ hj).elim
+          | succ b =>
+            have hd := hdv a b (Fin.succ_lt_succ_iff.1 hj)
+            simpa [g, Nat.add_sub_add_left] using dvd_add (hd.trans (Finset.dvd_prod_of_mem _ (Finset.mem_univ a))) hd
+  obtain ⟨hp, hsm, hdv⟩ := hg 9
+  refine ⟨fun i => g 9 i, fun i j h => hsm.injective (Nat.cast_injective h), fun i => Nat.cast_pos.2 (hp i), fun i j hij t _ ⟨k, hk⟩ => ?_⟩
+  have hd : ((g 9 i : ℤ) - g 9 j) ∣ g 9 i := by
+    rcases lt_trichotomy i j with h | rfl | h
+    · have h1 : ((g 9 j - g 9 i : ℕ) : ℤ) ∣ g 9 i := mod_cast hdv i j h
+      rwa [Nat.cast_sub (hsm h).le, ← neg_dvd, neg_sub] at h1
+    · exact (hij rfl).elim
+    · have h1 : ((g 9 i - g 9 j : ℕ) : ℤ) ∣ g 9 j := mod_cast hdv j i h
+      rw [Nat.cast_sub (hsm h).le] at h1
+      simpa using dvd_add dvd_rfl h1
+  obtain ⟨c, hcd⟩ := hd
+  refine ⟨c * k, ?_⟩
+  have hc' : (g 9 i : ℝ) = ((g 9 i : ℝ) - g 9 j) * c := by exact_mod_cast hcd
+  dsimp only at hk ⊢
+  rw [hc']; push_cast; linear_combination c * hk

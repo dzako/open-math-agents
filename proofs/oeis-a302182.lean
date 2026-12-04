@@ -1,4 +1,6 @@
 import OMAStatements.S_oeis_a302182
+-- oeis-a302182: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 namespace OMA.S_oeis_a302182
 
@@ -769,68 +771,6 @@ theorem conjecture :
       show 2 * N + 7 = 2 * (N + 3) + 1 by ring, a_even, a_even, a_even, a_odd, a_odd, a_odd, a_odd]
     push_cast
     linear_combination mathar_odd N
-
-/-- Controls: the entry's data a(0..25). -/
-theorem controls :
-    a 0 = 1 ∧ a 1 = 1 ∧ a 2 = 5 ∧ a 3 = 12 ∧ a 4 = 62 ∧ a 5 = 200 ∧ a 6 = 1065 ∧ a 7 = 3990 ∧ a 8 =
-    21714 ∧ a 9 = 89082 ∧ a 10 = 492366 ∧ a 11 = 2147376 ∧ a 12 = 12004740 ∧ a 13 = 54718092 ∧ a 14
-    = 308559537 ∧ a 15 = 1454116950 ∧ a 16 = 8255788970 ∧ a 17 = 39935276810 ∧ a 18 = 227976044010 ∧
-    a 19 = 1126178350440 ∧ a 20 = 6457854821340 ∧ a 21 = 32456552441040 ∧ a 22 = 186814834574550 ∧ a
-    23 = 952569927106980 ∧ a 24 = 5500292590186380 ∧ a 25 = 28391993275117500 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
-  ?_, ?_, ?_, ?_⟩
-  · rw [← Int.natCast_inj, show (0 : ℕ) = 2 * 0 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (1 : ℕ) = 2 * 0 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (2 : ℕ) = 2 * 1 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (3 : ℕ) = 2 * 1 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (4 : ℕ) = 2 * 2 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (5 : ℕ) = 2 * 2 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (6 : ℕ) = 2 * 3 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (7 : ℕ) = 2 * 3 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (8 : ℕ) = 2 * 4 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (9 : ℕ) = 2 * 4 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (10 : ℕ) = 2 * 5 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (11 : ℕ) = 2 * 5 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (12 : ℕ) = 2 * 6 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (13 : ℕ) = 2 * 6 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (14 : ℕ) = 2 * 7 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (15 : ℕ) = 2 * 7 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (16 : ℕ) = 2 * 8 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (17 : ℕ) = 2 * 8 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (18 : ℕ) = 2 * 9 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (19 : ℕ) = 2 * 9 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (20 : ℕ) = 2 * 10 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (21 : ℕ) = 2 * 10 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (22 : ℕ) = 2 * 11 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (23 : ℕ) = 2 * 11 + 1 from rfl, a_odd]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (24 : ℕ) = 2 * 12 from rfl, a_even]
-    decide +kernel
-  · rw [← Int.natCast_inj, show (25 : ℕ) = 2 * 12 + 1 from rfl, a_odd]
-    decide +kernel
 
 end OMA.S_oeis_a302182
 

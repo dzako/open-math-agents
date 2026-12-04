@@ -32,7 +32,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a397621.main := by
   have hdouble : 2 ^ (n.log2 + 1) = 2 * M := by
     rw [pow_succ, Nat.mul_comm]
   have hnupper : n < 2 * M := hdouble ▸ Nat.lt_log2_self
-  have hMpos : 0 < M := Nat.two_pow_pos _
   rw [hdouble]
   let L₀ := 2 * M - n
   change IsLeast {L : ℕ | OMA.S_oeis_a397621.RecurrenceOrder n L} L₀
@@ -62,15 +61,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a397621.main := by
     have hF0 : F.coeff 0 = 1 := by
       simp [F, mul_coeff_zero, hQ0, base_pow_constant]
     have hprod : Q * Base ^ n = F + X ^ M * F := by
-      calc
-        Q * Base ^ n = Q * Base ^ (M + r) :=
-          congrArg (fun m : ℕ => Q * Base ^ m) hn'
-        _ = F + X ^ M * F := by
-          rw [pow_add, show Base ^ M = 1 + X ^ M from base_pow_two n.log2]
-          dsimp [F]
-          rw [add_mul, one_mul, mul_add]
-          congr 1
-          ac_rfl
+      rw [hn', pow_add, show Base ^ M = 1 + X ^ M from base_pow_two n.log2]
+      dsimp [F]
+      ring
     have hLM : L ≤ M := by dsimp [L₀] at hLsmall; omega
     have hzero := hQ M hLM hM
     change (Q * Base ^ n).coeff M = 0 at hzero

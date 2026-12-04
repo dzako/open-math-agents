@@ -1,53 +1,22 @@
 import OMAStatements.S_mo_270837
-import Mathlib.Analysis.CStarAlgebra.Matrix
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Tactic.FinCases
 
-open Matrix
-
-namespace OMA.P_mo_270837
-
-/-- Rotation of the plane by a right angle. -/
-def U : Matrix (Fin 2) (Fin 2) ℂ := !![0, -1; 1, 0]
-
-/-- Orthogonal projection onto the first coordinate axis. -/
-def P : Matrix (Fin 2) (Fin 2) ℂ := !![1, 0; 0, 0]
-
-lemma U_star_mul : star U * U = 1 := by
-  ext i j; fin_cases i <;> fin_cases j <;> simp [U, Matrix.mul_apply, Fin.sum_univ_two, Matrix.star_apply]
-
-lemma U_mul_star : U * star U = 1 := by
-  ext i j; fin_cases i <;> fin_cases j <;> simp [U, Matrix.mul_apply, Fin.sum_univ_two, Matrix.star_apply]
-
-lemma P_mul : P * P = P := by
-  ext i j; fin_cases i <;> fin_cases j <;> simp [P, Matrix.mul_apply, Fin.sum_univ_two]
-
-lemma P_star : star P = P := by
-  ext i j; fin_cases i <;> fin_cases j <;> simp [P, Matrix.star_apply]
-
-lemma UP_ne : U * P ≠ P * U := by
-  intro h
-  have := congrFun (congrFun h 1) 0
-  simp [U, P, Matrix.mul_apply, Fin.sum_univ_two] at this
-
-end OMA.P_mo_270837
-
-open OMA.P_mo_270837 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_270837.main) := by
-  intro H
-  let e := Matrix.toEuclideanCLM (𝕜 := ℂ) (n := Fin 2)
-  have ha : e U ∈ unitary (EuclideanSpace ℂ (Fin 2) →L[ℂ] EuclideanSpace ℂ (Fin 2)) := by
-    refine Unitary.mem_iff.mpr ⟨?_, ?_⟩
-    · rw [← map_star, ← map_mul, U_star_mul, map_one]
-    · rw [← map_star, ← map_mul, U_mul_star, map_one]
-  have hp : IsStarProjection (e P) := by
-    refine ⟨?_, ?_⟩
-    · show e P * e P = e P
-      rw [← map_mul, P_mul]
-    · show star (e P) = e P
-      rw [← map_star, P_star]
-  have h := H (EuclideanSpace ℂ (Fin 2)) (e U) (e P) hp
-    (fun n => by
-      rw [← star_pow, Unitary.mul_star_self_of_mem (pow_mem ha n), one_mul])
-    (fun n => by
-      rw [← star_pow, Unitary.star_mul_self_of_mem (pow_mem ha n), one_mul])
-  rw [← map_mul, ← map_mul] at h
-  exact UP_ne (e.injective h)
+  intro hmain
+  let e0 : EuclideanSpace ℂ (Fin 2) := EuclideanSpace.single 0 1
+  let e1 : EuclideanSpace ℂ (Fin 2) := EuclideanSpace.single 1 1
+  let p := (EuclideanSpace.proj (𝕜 := ℂ) (0 : Fin 2)).smulRight e0
+  let a := (EuclideanSpace.proj (𝕜 := ℂ) (1 : Fin 2)).smulRight e0 + (EuclideanSpace.proj (𝕜 := ℂ) (0 : Fin 2)).smulRight e1
+  have hp_idem : p * p = p := by ext x i; fin_cases i <;> simp [p, e0, ContinuousLinearMap.mul_def]
+  have hp_star : star p = p := by
+    rw [ContinuousLinearMap.star_eq_adjoint, eq_comm, ContinuousLinearMap.eq_adjoint_iff]
+    intro x y; simp [PiLp.inner_apply, Fin.sum_univ_two, p, e0]
+  have ha_star : star a = a := by
+    rw [ContinuousLinearMap.star_eq_adjoint, eq_comm, ContinuousLinearMap.eq_adjoint_iff]
+    intro x y; simp [PiLp.inner_apply, Fin.sum_univ_two, a, e0, e1]; exact add_comm _ _
+  have ha_sq : a * a = 1 := by ext x i; fin_cases i <;> simp [a, e0, e1, ContinuousLinearMap.mul_def]
+  have ha_pow : ∀ n : ℕ, a ^ n * a ^ n = 1 := fun n => by rw [← pow_add, ← two_mul, pow_mul, sq, ha_sq, one_pow]
+  have hcomm := hmain (EuclideanSpace ℂ (Fin 2)) a p ⟨hp_idem, hp_star⟩ (fun n => by rw [ha_star, ha_pow, one_mul]) (fun n => by rw [ha_star, ha_pow, one_mul])
+  have h1 := congrArg (fun f : EuclideanSpace ℂ (Fin 2) →L[ℂ] EuclideanSpace ℂ (Fin 2) => f e0 1) hcomm
+  simp [a, p, e0, e1, ContinuousLinearMap.mul_def] at h1

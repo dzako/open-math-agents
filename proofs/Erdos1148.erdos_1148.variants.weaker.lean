@@ -12,11 +12,8 @@ theorem OMA.solution : type_of% @Erdos1148.erdos_1148.variants.weaker := by
     (show (x : ℝ) ^ 2 ≤ n + 2 * m by exact_mod_cast h).trans (by linarith)
   rcases Nat.even_or_odd (n - m ^ 2) with ⟨_ | i, hi⟩ | ⟨j, hi⟩ <;>
     have hn := (Nat.sub_eq_iff_eq_add h1).1 hi
-  · exact ⟨m, 0, 0, by simp [hn], b (by omega), b (by simp), b (by simp)⟩
-  · have : i < m := by nlinarith
-    obtain ⟨k, rfl⟩ : ∃ k, m = i + 1 + k := ⟨m - (i + 1), by omega⟩
-    exact ⟨i + k + 2, k, k + 1, Nat.eq_sub_of_add_eq (by nlinarith),
-      b (by nlinarith), b (by nlinarith), b (by nlinarith)⟩
+  · refine ⟨m, 0, 0, ?_, b ?_, b ?_, b ?_⟩ <;> omega
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le (show i + 1 ≤ m by nlinarith)
+    refine ⟨i + k + 2, k, k + 1, Nat.eq_sub_of_add_eq ?_, b ?_, b ?_, b ?_⟩ <;> nlinarith
   · have : j < m := by nlinarith
-    exact ⟨m, j + 1, j, Nat.eq_sub_of_add_eq (by nlinarith),
-      b (by omega), b (by nlinarith), b (by nlinarith)⟩
+    refine ⟨m, j + 1, j, Nat.eq_sub_of_add_eq ?_, b ?_, b ?_, b ?_⟩ <;> nlinarith

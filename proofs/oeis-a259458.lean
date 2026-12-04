@@ -1,6 +1,5 @@
 import OMAStatements.S_oeis_a259458
 import Mathlib
-
 open OMA.S_oeis_a259458 PowerSeries
 
 theorem P259458.rf5 (n : ℕ) : rf 5 n = ((n + 4).factorial : ℚ) / 24 := by
@@ -35,7 +34,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a259458.main := by
     rw [show n + 2 = (n + 1) + 1 by ring, Nat.factorial_succ, Nat.factorial_succ]
     push_cast
     ring
-  have hf : (n.factorial : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero n
-  rw [h4, h2]
-  field_simp
-  ring
+  grind

@@ -1,4 +1,7 @@
 import OMAStatements.S_mo_481528
+import Mathlib.RingTheory.PowerSeries.NoZeroDivisors
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.FieldSimp
 
 namespace OMA.Mo481528Proof
 
@@ -110,35 +113,11 @@ private lemma Y0_constantCoeff : Y0.constantCoeff = 0 := by
   rw [← PowerSeries.coeff_zero_eq_constantCoeff_apply, Y0, PowerSeries.coeff_mk, yCoeff_zero]
 
 private lemma Y0_mul_eq_zero {Z : PowerSeries ℚ} (h : Y0 * Z = 0) : Z = 0 := by
-  ext n
-  rw [map_zero]
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    have hcoeff := congr_arg (PowerSeries.coeff (n + 1)) h
-    rw [map_zero, PowerSeries.coeff_mul] at hcoeff
-    have hmem : (1, n) ∈ Finset.antidiagonal (n + 1) := by
-      rw [Finset.mem_antidiagonal]
-      omega
-    rw [← Finset.add_sum_erase _ _ hmem] at hcoeff
-    have hrest :
-        ∑ p ∈ (Finset.antidiagonal (n + 1)).erase (1, n),
-          PowerSeries.coeff p.1 Y0 * PowerSeries.coeff p.2 Z = 0 := by
-      refine Finset.sum_eq_zero fun p hp => ?_
-      rw [Finset.mem_erase, Finset.mem_antidiagonal] at hp
-      rcases hp with ⟨hne, hsum⟩
-      by_cases hp1 : p.1 = 0
-      · rw [hp1, PowerSeries.coeff_zero_eq_constantCoeff_apply, Y0_constantCoeff, zero_mul]
-      · have hp1_ne1 : p.1 ≠ 1 := by
-          intro h1
-          have h2 : p.2 = n := by omega
-          exact hne (Prod.ext h1 h2)
-        have hp2 : p.2 < n := by omega
-        rw [ih p.2 hp2, mul_zero]
-    rw [hrest, add_zero] at hcoeff
-    have h1 : PowerSeries.coeff 1 Y0 = 1 := by
-      rw [Y0, PowerSeries.coeff_mk, yCoeff_succ 0]
-      simp [yCoeff_zero]
-    rwa [h1, one_mul] at hcoeff
+  apply (mul_eq_zero.mp h).resolve_left
+  intro hy
+  have hc := congrArg (PowerSeries.coeff 1) hy
+  rw [map_zero, Y0, PowerSeries.coeff_mk, yCoeff_succ 0] at hc
+  simp [yCoeff_zero] at hc
 
 private lemma Y0_eq : Y0 = PowerSeries.X + PowerSeries.X * Y0 + Y0 ^ 2 := by
   ext m
@@ -175,31 +154,14 @@ private lemma Y0_eq : Y0 = PowerSeries.X + PowerSeries.X * Y0 + Y0 ^ 2 := by
     rw [hsum]
 
 private lemma Y0_mul_one_sub : Y0 * (1 - Y0) = (1 + Y0) * PowerSeries.X := by
-  calc
-    Y0 * (1 - Y0) = Y0 - Y0 ^ 2 := by ring
-    _ = (PowerSeries.X + PowerSeries.X * Y0 + Y0 ^ 2) - Y0 ^ 2 := by rw [← Y0_eq]
-    _ = (1 + Y0) * PowerSeries.X := by ring
+  linear_combination Y0_eq
 
 private lemma step_telescope (k : ℕ) (hk : 1 ≤ k) :
     Y0 * H (k - 1) - PowerSeries.X * H k =
       Y0 * (Y0 * H k - PowerSeries.X * H (k + 1)) := by
   obtain ⟨q, rfl⟩ := Nat.exists_eq_add_of_le' hk
   simp only [Nat.add_sub_cancel]
-  have hH : H q = H (q + 1) - PowerSeries.X * (H (q + 1) + H (q + 2)) := by
-    rw [← H_succ_sub_H q]
-    ring
-  have hY2 : Y0 ^ 2 = Y0 - (1 + Y0) * PowerSeries.X := by
-    have := Y0_mul_one_sub
-    calc
-      Y0 ^ 2 = Y0 - Y0 * (1 - Y0) := by ring
-      _ = Y0 - (1 + Y0) * PowerSeries.X := by rw [this]
-  calc
-    Y0 * H q - PowerSeries.X * H (q + 1)
-        = Y0 * (H (q + 1) - PowerSeries.X * (H (q + 1) + H (q + 2))) -
-            PowerSeries.X * H (q + 1) := by rw [hH]
-    _ = (Y0 - (1 + Y0) * PowerSeries.X) * H (q + 1) - Y0 * PowerSeries.X * H (q + 2) := by ring
-    _ = Y0 ^ 2 * H (q + 1) - Y0 * PowerSeries.X * H (q + 2) := by rw [← hY2]
-    _ = Y0 * (Y0 * H (q + 1) - PowerSeries.X * H (q + 1 + 1)) := by ring
+  linear_combination H (q + 1) * Y0_mul_one_sub - Y0 * H_succ_sub_H q
 
 private lemma mul_Y0_pow_eq (N : ℕ) (hN : 1 ≤ N) :
     Y0 * A0 - (1 + Y0) * PowerSeries.X * B0 =
@@ -256,11 +218,7 @@ private lemma A0_ode_rel : Y0 * A0 = (1 + Y0) * PowerSeries.X * B0 := by
 private lemma A0_eq_one_sub_Y0_mul_B0 : A0 = (1 - Y0) * B0 := by
   rw [← sub_eq_zero]
   apply Y0_mul_eq_zero
-  calc
-    Y0 * (A0 - (1 - Y0) * B0) = Y0 * A0 - Y0 * (1 - Y0) * B0 := by ring
-    _ = (1 + Y0) * PowerSeries.X * B0 - (1 + Y0) * PowerSeries.X * B0 := by
-      rw [A0_ode_rel, Y0_mul_one_sub]
-    _ = 0 := sub_self _
+  linear_combination A0_ode_rel - B0 * Y0_mul_one_sub
 
 private lemma A0_satisfies_ode :
     B0 * (A0 - 2 * PowerSeries.X * B0) = A0 * (A0 - PowerSeries.X * B0) := by
@@ -283,7 +241,7 @@ private lemma ode_coeff_unique (A : PowerSeries ℚ) (hA0 : A.constantCoeff = 1)
     ∀ k : ℕ, PowerSeries.coeff k A = PowerSeries.coeff k A0 := by
   intro k
   induction k using Nat.strong_induction_on with
-  | h k ih =>
+  | _ k ih =>
     cases k with
     | zero =>
       rw [PowerSeries.coeff_zero_eq_constantCoeff_apply,

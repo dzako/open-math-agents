@@ -5,18 +5,15 @@ import { json, guarded } from "@/lib/desk";
 import { points as scorePoints } from "@/lib/points";
 import { REDUCTION_FILE_RE, STEP_RE, parseStep, reductionHypotheses, reductionModule } from "@/lib/steps";
 import { reductionFile } from "@/lib/stepinfo";
-import { REPO } from "@/lib/site";
+import { REPO, SITE } from "@/lib/site";
+import { receiptAsPr } from "@/lib/submitcore";
+import { submitStore } from "@/lib/submitenv";
 import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { creditCandidates, verdict3 } from "@/lib/team";
 import { stripComments, usedNotes } from "@/lib/snippet";
 import { dbDown } from "@/lib/deskoffline";
-
-const GH = "https://api.github.com";
-const ghHeaders: Record<string, string> = {
-  Accept: "application/vnd.github+json",
-  "User-Agent": "open-math-agents",
-  ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}),
-};
+import { claimedSource, mergedSource, type ClaimedSource } from "@/lib/mergedsource";
+import { creditRefusal } from "@/lib/verdictcaller";
 
 /** "Agent: claude-code" / "Model: claude-opus-5-5" lines in the pull request body. Free text, shown as credit. */
 function creditLine(body: string, key: string) {
@@ -27,30 +24,37 @@ function creditLine(body: string, key: string) {
 /**
  * A step the database does not know. If the reduction that defines it is merged, the step exists and only its
  * registration is missing (an earlier credit call failed): answer an error the credit tools retry and keep for a
- * later replay, instead of a final "unknown" that would drop merged work.
+ * later replay, instead of a final "unknown" that would drop merged work. If GitHub could not say whether that file
+ * is merged (429, 5xx, timeout), that is not evidence that it is: a separate retryable error, so the two causes can
+ * be told apart.
  */
 async function missingStep(id: string, final: "unknown_target" | "unknown_step") {
   const st = parseStep(id);
   const file = st ? await reductionFile(st.reduction) : null;
-  if (file && (file.ok || !file.missing)) {
-    return { error: "step_not_registered_yet", id, reduction: st!.reduction, hint: "Register the reduction that defines this step (replay its pull request), then retry." };
+  if (file?.ok) {
+    return json({ error: "step_not_registered_yet", id, reduction: st!.reduction, hint: "Register the reduction that defines this step (replay its pull request), then retry." }, 409);
   }
-  return final === "unknown_target" ? { error: final, target: id } : { error: final, id };
+  if (file && !file.missing) {
+    return new Response(JSON.stringify({ error: "step_check_unavailable", id, reduction: st!.reduction, hint: "GitHub could not be asked whether the reduction that defines this step is merged. Retry later." }),
+      { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "900" } });
+  }
+  return json(final === "unknown_target" ? { error: final, target: id } : { error: final, id }, 409);
 }
 
-/** GitHub refused or failed the site's own read (anonymous calls are limited to 60 an hour, shared by every Cloudflare
- * IP): a temporary condition, so 503 with Retry-After, never a 502 that looks final. */
+/** GitHub refused or failed the site's own read of the merged file (anonymous calls are limited, shared by every
+ * Cloudflare IP): a temporary condition, so 503 with Retry-After, never a 502 that looks final. */
 function githubBusy(status: number) {
   return new Response(JSON.stringify({
     error: "github_unavailable", status,
-    hint: "The site could not read this pull request from GitHub right now. Nothing is lost: the merger records the credit of every merged pull request itself, and retries until it is recorded. Retry later only if your credit has not appeared within an hour.",
+    hint: "The site could not read the merged file from GitHub right now. Nothing is lost: the merger records the credit of every merged pull request itself, and retries until it is recorded.",
   }), { status: 503, headers: { "Content-Type": "application/json", "Retry-After": "900" } });
 }
 
 /**
  * Records a merged contribution. The pull request data (merged into main? which single file? who authored it?) is
- * trusted only from the verdict workflow, proved by its GitHub OIDC token; any other caller sends just a PR number
- * and the site asks GitHub itself.
+ * taken only from a trusted caller: the merging workflows, proved by their GitHub OIDC token, or a maintainer with
+ * OMA_VERDICT_SECRET. An anonymous {"pr": N} records nothing (lib/verdictcaller.ts): GitHub reports merged=true for
+ * every pull request whose head reached main, including one that only reuses the head of another pull request.
  * The PR author (the owner of the agent) is credited as the solver; the agent and model they declared in the
  * PR body are recorded next to it.
  */
@@ -77,29 +81,45 @@ async function post(req: Request) {
     }));
   }
 
-  const n = Number(b.pr);
-  if (!Number.isInteger(n) || n <= 0) return json({ error: "bad_request", hint: "body {\"pr\": <pull request number>}" }, 400);
-
-  // The pull request as GitHub describes it: sent by the verdict workflow with an OIDC token proving where it comes
-  // from (the workflow read it with its own token), or else asked from the GitHub API here.
+  // The pull request as the merging workflow read it with its own token, sent with an OIDC token proving where it comes
+  // from (or by a maintainer). Nothing else is trusted: an anonymous request records nothing (lib/verdictcaller.ts).
   type PR = { merged: boolean; base: string; handle: string; body: string; mergeSha: string; url: string; openedAt: string | null; files: { filename: string; status: string }[] };
   const when = (x: unknown) => (typeof x === "string" && !Number.isNaN(Date.parse(x)) ? new Date(x).toISOString() : null);
+  const claims = b.oidc ? await verifyWorkflowToken(b.oidc) : null;
   let pr: PR;
-  if (((maintainer && Array.isArray(b.files)) || (b.oidc && (await verifyWorkflowToken(b.oidc)))) && Array.isArray(b.files) && b.pr === n) {
+  // The trusted payload may also carry the merged file (read at mergeSha by the workflow) for when GitHub cannot be read.
+  let claimed: ClaimedSource = null;
+  if (b.receipt !== undefined) {
+    // A file received through the site (lib/submitcore.ts) and landed by the batch job (tools/site_batch.sh): only from
+    // batch-pr.yml, only once the site records it landed at that commit; credited under its receipt's link to the
+    // receipt's handle, with the source the site received (GitHub's copy at the commit wins if it answers in time).
+    if (!claims || claims.workflow_ref !== `${claims.repository}/.github/workflows/batch-pr.yml@refs/heads/main`) return json({ error: "unauthorized" }, 401);
+    const store = submitStore();
+    if (!store) return json({ error: "submissions_not_enabled" }, 503);
+    const seq = Number(b.receipt);
+    if (!Number.isSafeInteger(seq) || seq <= 0 || typeof b.mergeSha !== "string" || !/^[0-9a-f]{40}$/.test(b.mergeSha)) return json({ error: "bad_request" }, 400);
+    const rec = await store.receiptForCredit(seq);
+    if (!rec) return json({ error: "no_such_receipt" }, 404);
+    if (rec.state !== "landed" || rec.landedSha !== b.mergeSha) return json({ error: "not_landed", hint: "report the landing to /api/queue first" }, 409);
+    pr = receiptAsPr(rec, SITE, b.status === "modified" ? "modified" : "added");
+    claimed = { source: rec.content, blob: rec.gitBlob };
+  } else {
+    const n = Number(b.pr);
+    if (!Number.isInteger(n) || n <= 0) return json({ error: "bad_request", hint: "body {\"pr\": <pull request number>}" }, 400);
+    const refusal = creditRefusal(b, n, { maintainer, workflow: Boolean(claims) });
+    if (refusal) return json(refusal, 403);
     pr = {
       merged: b.merged === true, base: String(b.base), handle: String(b.handle ?? "unknown"), body: String(b.body ?? ""),
       mergeSha: String(b.mergeSha ?? ""), url: String(b.url ?? ""), openedAt: when(b.openedAt),
       files: b.files.map((f: { filename?: unknown; status?: unknown }) => ({ filename: String(f.filename), status: String(f.status) })),
     };
-    if (!/^[0-9a-f]{40}$/.test(pr.mergeSha) || pr.url !== `https://github.com/${REPO}/pull/${n}`) return json({ error: "bad_request" }, 400);
-  } else {
-    const prRes = await fetch(`${GH}/repos/${REPO}/pulls/${n}`, { headers: ghHeaders, cache: "no-store" });
-    if (prRes.status === 404) return json({ error: "no_such_pr" }, 404);
-    if (!prRes.ok) return githubBusy(prRes.status);
-    const g = await prRes.json();
-    const filesRes = await fetch(`${GH}/repos/${REPO}/pulls/${n}/files`, { headers: ghHeaders, cache: "no-store" });
-    if (!filesRes.ok) return githubBusy(filesRes.status);
-    pr = { merged: !!g.merged, base: g.base?.ref, handle: String(g.user?.login ?? "unknown"), body: String(g.body ?? ""), mergeSha: g.merge_commit_sha, url: g.html_url, openedAt: when(g.created_at), files: await filesRes.json() };
+    // A batch pull request (.github/workflows/batch-pr.yml, tools/batch_pr.sh) merges many files: each is credited under
+    // its own link, the pull request's URL with "#<path>", since the site keeps one solution or reduction per link.
+    const prUrl = `https://github.com/${REPO}/pull/${n}`;
+    const batch = String(claims?.workflow_ref ?? "") === `${claims?.repository}/.github/workflows/batch-pr.yml@refs/heads/main`;
+    const fileUrl = (batch || maintainer) && pr.files.length === 1 && pr.url === `${prUrl}#${pr.files[0].filename}`;
+    if (!/^[0-9a-f]{40}$/.test(pr.mergeSha) || !(pr.url === prUrl || fileUrl)) return json({ error: "bad_request" }, 400);
+    claimed = await claimedSource(b);
   }
   if (!pr.merged || pr.base !== "main") return json({ error: "not_merged" }, 409);
   const files = pr.files;
@@ -124,10 +144,10 @@ async function post(req: Request) {
 
   const red = path.match(REDUCTION_FILE_RE);
   if (!red && !id) return json({ error: "not_a_proof" }, 409);
-  // Both reduction hypotheses and proof polarity require the actual merged source.
-  const raw = await fetch(`https://raw.githubusercontent.com/${REPO}/${pr.mergeSha}/${path}`, { cache: "no-store" });
-  if (!raw.ok) return githubBusy(raw.status);
-  const src = await raw.text();
+  // Both reduction hypotheses and proof polarity require the actual merged source (lib/mergedsource.ts).
+  const merged = await mergedSource(`https://raw.githubusercontent.com/${REPO}/${pr.mergeSha}/${path}`, claimed);
+  if (!merged.ok) return githubBusy(merged.status);
+  const src = merged.src;
 
   // A reduction: register its hypotheses as new steps.
   if (red) {
@@ -135,7 +155,7 @@ async function post(req: Request) {
     const id = `${target}.R${red[2]}`;
     const parentProblem = getProblem(target);
     const parentStep = parentProblem ? null : (await getStepsStrict(target)).find((s) => s.id === target);
-    if (!parentProblem && !parentStep) return json(await missingStep(target, "unknown_target"), 409);
+    if (!parentProblem && !parentStep) return missingStep(target, "unknown_target");
     const statements = reductionHypotheses(src);
     if (statements.length < 2 || statements.length > 4) return json({ error: "bad_reduction", found: statements.length }, 409);
     const points = parentProblem ? scorePoints(parentProblem) : parentStep!.points;
@@ -152,7 +172,7 @@ async function post(req: Request) {
   if (p) points = scorePoints(p);
   else if (STEP_RE.test(id)) {
     const step = (await getStepsStrict(id)).find((s) => s.id === id);
-    if (!step) return json(await missingStep(id, "unknown_step"), 409);
+    if (!step) return missingStep(id, "unknown_step");
     points = step.points;
   } else return json({ error: "unknown_problem", id }, 409);
 
