@@ -62,24 +62,41 @@ read_pr() {
 }
 # A deleted pull request (its author's account removed or flagged: #81694 and #104222-#106105 on 30 Nov) answers
 # 404 for good, on pulls/<n> and issues/<n> alike, while its refs/pull/<n>/* stay, so the batch checker keeps its
-# verdict and the row came back every 3 minutes, about 500 failed workers an hour. Gone only when both reads answer
-# 404 again and the repository itself answers; then it is dropped like a closed one. Any other failure (a 502, a
-# timeout, a 404 that does not repeat) still exits 1 and the row is retried.
+# verdict and the row came back every 3 minutes, about 500 failed workers an hour. A gone pull request is dropped like a
+# closed one: its head is marked done and gets no verdict, so a live one taken for gone would lose its verdict. While
+# GitHub is degraded a 404 can be transient for minutes on end (the same read, repeated seconds later, answers 404 again),
+# so one burst of 404s is not enough. Gone only on two sightings at least OMA_GONE_AFTER seconds apart (default 10
+# minutes; the first is noted in $OMA_GONE_DIR/<n> and the merger does not start a worker for that number until then,
+# so the wait costs no pull request reads), and at the second the repository answers and issues/<n> answers 404 too. A sighting
+# older than 6 hours starts over. Any other failure (a 502, a timeout, a 404 that does not repeat) still exits 1 and the
+# row is retried; a successful read forgets the sighting.
+GONE_DIR=${OMA_GONE_DIR:-${GITHUB_WORKSPACE:-$PWD}/gone-prs}
 pull_request_gone() {
-  local name
+  local name seen now after=${OMA_GONE_AFTER:-600}
   grep -q 'HTTP 404' pr.err 2>/dev/null || return 1
-  sleep "${OMA_GONE_PAUSE:-2}"
+  [[ $after =~ ^[0-9]{1,6}$ ]] || after=600
+  now=${EPOCHSECONDS:-$(date -u +%s)}
+  seen=$(head -c 12 "$GONE_DIR/$PR" 2>/dev/null | tr -cd '0-9') || seen=""
+  if ! [[ $seen =~ ^[1-9][0-9]{9}$ ]] || (( seen > now || now - seen > 21600 )); then
+    mkdir -p "$GONE_DIR" && printf '%s\n' "$now" > "$GONE_DIR/.$PR.tmp" && mv -f -- "$GONE_DIR/.$PR.tmp" "$GONE_DIR/$PR" || true
+    echo "pull request #$PR answered 404: first sighting, confirmed again in ${after}s at the earliest" >&2
+    return 1
+  fi
+  if (( now - seen < after )); then
+    echo "pull request #$PR answered 404 again $(( now - seen ))s after the first sighting: too soon to confirm" >&2
+    return 1
+  fi
   name=$(gh api "repos/$REPO" --jq .full_name 2>/dev/null) && [[ ${name,,} == "${REPO,,}" ]] || return 1
   gh api "repos/$REPO/issues/$PR" > /dev/null 2> gone.err && return 1
   grep -q 'HTTP 404' gone.err || return 1
-  gh api "repos/$REPO/pulls/$PR" > /dev/null 2> gone.err && return 1
-  grep -q 'HTTP 404' gone.err
+  rm -f -- "$GONE_DIR/$PR"
 }
 if ! read_pr 2> pr.err; then
   cat pr.err >&2
   if pull_request_gone; then echo "skip: pull request #$PR not found (deleted), nothing to report"; exit 0; fi
   exit 1
 fi
+rm -f -- "$GONE_DIR/$PR" 2>/dev/null || true
 cat pr.err >&2
 [ "$(jq -r .state pr.json)" = open ] || exit 0   # merged or closed meanwhile: nothing to report
 # Only pull requests into main are ever merged or credited: a pull request into another branch runs whatever copy of
@@ -95,40 +112,71 @@ if [[ $current_head != "$HEAD_SHA" ]]; then
 fi
 # An infrastructure proposal (title "[infra] ...", any case) is never a submission, whatever files it touches: no
 # verdict, comment, label, close or merge from here, ever. Maintainers review and merge those by hand.
-if jq -e '(.title // "") | test("^\\s*\\[infra\\]"; "i")' pr.json >/dev/null; then
+# A batch ("[batch] ...", many files) is taken by its own job (tools/batch_pr.sh), never from here either.
+# "[site] ..." is the subject of the site batch job's own landings on main (tools/site_batch.sh): a pull request titled
+# so is never merged from here, so no commit of this merger can be taken for one of them. Its author is told so, once
+# (the marker sitetitle.<pr>, as the waiting comment's), with what to do: rename it and push again; while the comment
+# gate is closed the pull request is held (not given a verdict), so the comment is tried again at a later pass.
+if jq -e '(.title // "") | test("^[\\s\\p{Cc}]*\\[(infra|batch|site)\\]"; "i")' pr.json >/dev/null; then
   if [[ -n ${OMA_ORDER_TICKET:-} ]]; then
     { printf 'none\n' > "$OMA_ORDER_TICKET.path.tmp" && mv -- "$OMA_ORDER_TICKET.path.tmp" "$OMA_ORDER_TICKET.path"; } || true
   fi
-  echo "skip: infrastructure proposal, left for a maintainer"
+  if jq -e '(.title // "") | test("^[\\s\\p{Cc}]*\\[site\\]"; "i")' pr.json >/dev/null; then
+    if source "$(dirname "${BASH_SOURCE[0]}")/site_receipt.sh"; then
+      site_receipt_comment_once "$PR" "Not checked: a title starting with \`[site]\` is kept for the site's batch job (its own commits on main), so the merger never merges this pull request. Rename it (for instance after the problem it is for) and push a new commit to have it checked. This is said once." sitetitle
+      if MARKS=$(site_yield_marks) && [[ ! -e $MARKS/sitetitle.$PR ]]; then
+        # (the comment gate was closed: held, no verdict, so a later pass tries the comment again)
+        touch order_hold.flag
+        echo "held: title starts with [site], its comment deferred (gate): tried again at a later pass"
+        exit 0
+      fi
+    fi
+    echo "skip: title starts with [site] (kept for the site batch job's landings): never merged from here; its author is told once"
+    exit 0
+  fi
+  echo "skip: infrastructure proposal or batch, left for a maintainer or the batch job"
   exit 0
 fi
-# The changed files and the checked file come from git (GitHub's merge ref of the pull request), which does not use
-# the API budget; the API is the fallback when the merge ref is missing or not at the checked commit.
-# No usable merge ref (GitHub has not computed this pull request's test merge, or computed it before this head) and
-# .github/batch-head-routes on main: the same one-file rule from the head instead (tools/batch_heads.py: one parent
-# that main contains, exactly one added file, not on main: the diff GitHub's merge into main would show). Anything else
-# goes on to the API as before. The graph of main's commits (no trees) is shared by the slots.
-head_files() {
-  local graph="${GITHUB_WORKSPACE:-$PWD}/head-graph.git" config main
-  [[ -r ${GITHUB_WORKSPACE:-}/base/.github/batch-head-routes ]] || return 1
-  git -C base fetch -q --no-tags --depth 2 origin "refs/pull/$PR/head" 2>/dev/null &&
-    [[ $(git -C base rev-parse FETCH_HEAD 2>/dev/null) == "$HEAD_SHA" ]] &&
-    git -C base fetch -q --no-tags --depth 1 origin main 2>/dev/null && main=$(git -C base rev-parse FETCH_HEAD) || return 1
+# The changed files and the checked file come from git, which does not use the API budget. The head comes first:
+# while .github/batch-head-routes is on main, the one-file rule is read from refs/pull/<n>/head (tools/batch_heads.py:
+# one parent that main contains, then exactly one added file not on main, or exactly one modified proofs/<id>.lean
+# that main holds as that parent does: the diff GitHub's merge into main would show). Reading refs/pull/<n>/merge
+# makes GitHub build and write a test merge (a full tree and a ref, under the repository's write lock), so the merge
+# ref is read only when the head cannot prove the answer (two parents, more commits, a parent older than the graph,
+# the file already on main or changed there since, more than one path), or when the switch is off; the API is the
+# fallback after that, as before. The graph of main's commits (no trees) is shared by the slots.
+main_graph() {  # $1: a commit of main. Afterwards the shared commits-only graph of main ($HEAD_GRAPH) holds it.
+  local config
+  HEAD_GRAPH="${GITHUB_WORKSPACE:-$PWD}/head-graph.git"
   config=$(git -C base rev-parse --path-format=absolute --git-path config) || return 1
+  # Every review comes here while the switch is on: when the graph already holds this main (main moves a few times a
+  # minute, reviews come several times as often), answer without the lock, so the slots queue only for a real fetch.
+  [[ -d $HEAD_GRAPH ]] && git -C "$HEAD_GRAPH" cat-file -e "$1^{commit}" 2>/dev/null && return 0
   ( flock -w 60 9 || exit 1
-    if [[ ! -d $graph ]]; then
-      git init -q --bare "$graph" && git -C "$graph" config remote.origin.promisor true &&
-        git -C "$graph" config remote.origin.partialclonefilter tree:0 || exit 1
+    if [[ ! -d $HEAD_GRAPH ]]; then
+      git init -q --bare "$HEAD_GRAPH" && git -C "$HEAD_GRAPH" config remote.origin.promisor true &&
+        git -C "$HEAD_GRAPH" config remote.origin.partialclonefilter tree:0 || exit 1
     fi
-    git -C "$graph" cat-file -e "$main^{commit}" 2>/dev/null ||
-      timeout 60 git --git-dir="$graph" -c include.path="$config" fetch -q --no-tags --filter=tree:0 \
-        --depth "${HEAD_GRAPH_DEPTH:-20000}" origin "$main"
-  ) 9> "$graph.lock" || return 1
-  python3 -I base/tools/batch_heads.py files base "$graph" "$main" "$PR" "$HEAD_SHA" > head-files.json || return 1
+    git -C "$HEAD_GRAPH" cat-file -e "$1^{commit}" 2>/dev/null ||
+      timeout 60 git --git-dir="$HEAD_GRAPH" -c include.path="$config" fetch -q --no-tags --filter=tree:0 \
+        --depth "${HEAD_GRAPH_DEPTH:-20000}" origin "+$1:refs/graph/main"
+  ) 9> "$HEAD_GRAPH.lock"
+}
+head_files() {
+  local main
+  [[ -r ${GITHUB_WORKSPACE:-}/base/.github/batch-head-routes ]] || return 1
+  # Bounded, so a slow GitHub sends the review on to the merge ref instead of holding the slot.
+  timeout 30 git -C base fetch -q --no-tags --depth 2 origin "refs/pull/$PR/head" 2>/dev/null &&
+    [[ $(git -C base rev-parse FETCH_HEAD 2>/dev/null) == "$HEAD_SHA" ]] &&
+    timeout 30 git -C base fetch -q --no-tags --depth 1 origin main 2>/dev/null && main=$(git -C base rev-parse FETCH_HEAD) || return 1
+  main_graph "$main" || return 1
+  python3 -I base/tools/batch_heads.py files base "$HEAD_GRAPH" "$main" "$PR" "$HEAD_SHA" > head-files.json || return 1
   mv head-files.json files.json && echo "$main" > mergebase.txt
 }
 GITREF=0
-if [[ -n ${GITHUB_WORKSPACE:-} && -r "$GITHUB_WORKSPACE/base/.github/merger-rejected-diff" ]] &&
+if head_files; then
+  tick headref; GITREF=1
+elif [[ -n ${GITHUB_WORKSPACE:-} && -r "$GITHUB_WORKSPACE/base/.github/merger-rejected-diff" ]] &&
     PR="$PR" bash base/tools/rejected_diff.sh > files.json; then
   tick filteredrefs
 elif git -C base fetch -q --depth 2 origin "refs/pull/$PR/merge" 2>/dev/null \
@@ -141,8 +189,6 @@ rows = [l.rstrip("\n").split("\t") for l in open("names.txt") if l.strip()]
 json.dump([{"filename": r[-1], "status": st.get(r[0][0], r[0])} for r in rows], open("files.json", "w"))'
   git -C base rev-parse FETCH_HEAD^1 > mergebase.txt   # main as GitHub merged it (parent shas kept: later fetches move FETCH_HEAD)
   GITREF=1
-elif head_files; then
-  tick headref; GITREF=1
 else
   gh_get "repos/$REPO/pulls/$PR/files" files.json '
     type == "array" and all(.[]; type == "object" and
@@ -167,9 +213,9 @@ PID="$(basename "$FPATH" .lean)"
 # A flagged statement (content/open_review.json "flagged" on main: mis-stated, vacuous or trivial) is not proved for
 # points: a proof of its id while main has none yet gets no verdict, comment, label, close or merge, exactly like a
 # number in tools/merger_hold.txt. The run is not marked done (order_hold.flag), so it gets its verdict, in its place,
-# once the flag is resolved. The id is the checked file's (git diff of the merge ref, above), never the artifact's;
-# the review files are read from main (tools/flagged_hold.sh), never from the pull request. Statements, reductions and
-# shorter replacements of a proof on main are not affected.
+# once the flag is resolved. The id is the checked file's (git diff of the head or the merge ref, above), never the
+# artifact's; the review files are read from main (tools/flagged_hold.sh), never from the pull request. Statements,
+# reductions and shorter replacements of a proof on main are not affected.
 if [[ $FPATH =~ ^proofs/ && $MODE == new ]] && source "$(dirname "${BASH_SOURCE[0]}")/flagged_hold.sh" &&
    FLAG_HELD=$(flagged_hold "$PID" ${GITHUB_WORKSPACE:+"$GITHUB_WORKSPACE/base"} base); then
   if [[ -n ${OMA_ORDER_TICKET:-} ]]; then
@@ -184,6 +230,15 @@ fi
 # revive it and win the race against those who waited for the prerequisite as join.txt asks. A proof whose
 # prerequisite was on main when it was filed is not affected.
 PREFILED_LABEL=filed-early PREFILED=0 PREREQ=""
+# Grandfathering (owner, 1 Dec, #164493): a pull request opened before the rule existed (commit 9f67fe6b5, 30 Nov
+# 09:35:32 UTC) is judged under the old rule: once its prerequisite is on main it is checked and merged normally.
+# Pull requests already labelled filed-early stay closed.
+FILED_EARLY_RULE_AT=${OMA_FILED_EARLY_RULE_AT:-2026-11-30T09:35:32Z}  # tests move the cutoff
+grandfathered() {
+  local created
+  created=$(jq -r '.created_at // empty' pr.json)
+  [[ $created =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ && $created < $FILED_EARLY_RULE_AT ]]
+}
 prerequisite_of() {  # the file a proof of $PID waits for: its step's reduction, or its statement
   if [[ $PID =~ ^(.+\.R[0-9]{1,2})\.H[1-4]$ ]]; then echo "reductions/${BASH_REMATCH[1]}.lean"; else echo "statements/$PID.lean"; fi
 }
@@ -252,7 +307,7 @@ if jq -e --arg l "$PREFILED_LABEL" '(.labels // []) | map(.name) | index($l) != 
   PREFILED=1; [[ $FPATH =~ ^proofs/ ]] && PREREQ=$(prerequisite_of)
 elif [[ $VERDICT == rejected ]] &&
      [[ $REASON == *"has no Lean statement yet: send statements/"* || $REASON == *"a step needs its reduction merged first: wait for reductions/"* ]] &&
-     filed_before_prerequisite rejected; then
+     ! grandfathered && filed_before_prerequisite rejected; then
   PREFILED=1
 fi
 if [[ $PREFILED == 1 ]]; then
@@ -352,7 +407,7 @@ tick lintprep
   if [ "$VERDICT" != accepted ]; then :
   elif ! trusted_lint; then
     VERDICT=rejected; REASON="lint (trusted re-check): $(python3 -I -c 'import json,os;print("; ".join(json.load(open(os.environ.get("RELINT","/tmp/relint.json")))["errors"]))')"
-  elif [[ $MODE == new ]] && filed_before_prerequisite accepted; then
+  elif [[ $MODE == new ]] && ! grandfathered && filed_before_prerequisite accepted; then
     # Opened before its statement or reduction was merged, pushed again after (#143154): checked here, at its merge turn.
     PREFILED=1; VERDICT=rejected
     REASON="filed before its prerequisite \`$PREREQ\` statement/reduction was merged; open a new pull request once it is on main"
@@ -364,6 +419,33 @@ fi
 tick lint
 case "$VERDICT" in
   accepted)
+    # Site submissions, step 3 (tools/site_receipt.sh; switch .github/merger-site-yield on main, off by default): an
+    # earlier receipt of the site on the same path, from another author, goes first while the site's live switch is on.
+    # Held, not rejected: the run is not marked done (order_hold.flag) and the merger asks again later, with a growing
+    # wait (merger_loop.sh, sitehold/); one waiting comment per pull request. A failed read always holds (as "busy"
+    # while the live switch is not known); only the switch off on main lets everything go.
+    if source "$(dirname "${BASH_SOURCE[0]}")/site_receipt.sh" &&
+       site_yield_on "${GITHUB_WORKSPACE:-.}/base/.github/merger-site-yield"; then
+      tick siteyield
+      SITE_HOLD="" SITE_RECEIPT="" SITE_RC=0
+      SITE_RECEIPT=$(site_receipt_check "$FPATH" "$(jq -r '.user.login // empty' pr.json)" \
+                     "$(jq -r '.created_at // empty' pr.json)") || SITE_RC=$?
+      if (( SITE_RC == 2 )); then   # the site's rate limit (429) or busy: unknown, asked again soon (merger_loop.sh)
+        SITE_HOLD="held: site receipt check busy for $FPATH (the site answered 429 or is busy, or gave no answer while its live switch is not known), asked again soon"
+      elif (( SITE_RC != 0 )); then
+        SITE_HOLD="held: site receipt check failed for $FPATH (live switch on), asked again later"
+      elif [[ $SITE_RECEIPT == earlier\ * ]]; then
+        read -r _ SITE_SEQ SITE_AT <<< "$SITE_RECEIPT"
+        SITE_HOLD="held: site receipt $SITE_SEQ ($SITE_AT) has $FPATH before this pull request"
+        site_receipt_comment_once "$PR" "Waiting: an earlier submission received by the site (receipt $SITE_SEQ, [/r/$SITE_SEQ](${OMA_SITE:-https://lefttosolve.com}/r/$SITE_SEQ)) has \`$FPATH\` too, received $SITE_AT, before this pull request was opened. It goes first: once it lands, this file is on main and this pull request cannot merge; if it is rejected, this pull request is merged in its turn. Nothing to do for now; this is said once."
+      fi
+      if [[ -n $SITE_HOLD ]]; then
+        if [[ -n ${OMA_ORDER_TICKET:-} ]]; then
+          { printf 'none\n' > "$OMA_ORDER_TICKET.path.tmp" && mv -- "$OMA_ORDER_TICKET.path.tmp" "$OMA_ORDER_TICKET.path"; } || true
+        fi
+        touch order_hold.flag; echo "$SITE_HOLD"; exit 0
+      fi
+    fi
     if [[ -n ${OMA_ORDER_TICKET:-} && ${OMA_ORDER_MODE:-off} != off ]]; then
       tick orderstart
       if ORDER_RESULT=$(python3 -I base/tools/merger_turn.py "$OMA_ORDER_MODE" "$OMA_ORDER_TICKET" "$FPATH"); then
@@ -463,12 +545,16 @@ case "$VERDICT" in
       if [ "$MERGED" = 0 ] && [ "$GMRC" != 2 ]; then
       if [[ ${OMA_WRITER_SPACING:-} != 1 && ${REMERGE:-0} == 0 ]]; then comment "$MSG"; fi
       # Many verdicts merge at once: GitHub refuses a merge when main moved a moment before ("Base branch
-      # was modified"). That is a race, not a rejection: retry with a random pause, a few times.
+      # was modified"). That is a race, not a rejection: retry once after a random pause. Every attempt makes GitHub
+      # build a merge under the repository's write lock, and a refused merge comes back later anyway (remerge.flag,
+      # below), so two attempts, not eight. While tools/merge_by_git is on main this is only the fallback after a
+      # failed merge by git.
       # GitHub never merges a draft: an accepted draft is marked ready first.
       if [ "$(jq -r .draft pr.json)" = "true" ]; then
         gh pr ready "$PR" --repo "$REPO" || true
       fi
-      for TRY in 1 2 3 4 5 6 7 8; do
+      MERGE_API_TRIES=2
+      for (( TRY = 1; TRY <= MERGE_API_TRIES; TRY++ )); do
         if [[ ${OMA_WRITER_SPACING:-} == 1 && -n ${OMA_ORDER_ROW:-} &&
               -e ${OMA_ORDER_ROW%/*}/.graphql-merge/${OMA_ORDER_ROW##*/} ]]; then
           HTTP_RC=0
@@ -505,6 +591,7 @@ case "$VERDICT" in
         fi
         echo "merge attempt $TRY: $OUT"
         echo "$OUT" | grep -qiE "base branch was modified|try the merge again|is not mergeable|still a draft|timeout|502|503" || break
+        (( TRY < MERGE_API_TRIES )) || break
         sleep $(( (RANDOM % 20) + 5 * TRY ))
       done
       # Both merge APIs refuse this token for some pull requests ("Resource not accessible by integration": #7514,
@@ -520,18 +607,24 @@ case "$VERDICT" in
       # landed commit by git, never by GitHub's merged flag (it lags, and it is also set on another pull request with the
       # same head): a commit on main's first-parent chain (never inside a merged head's own history) titled "... (#PR)" with exactly two parents, the second this pinned head, changing
       # exactly this file. Any doubt (fetch failed, not found) keeps the rule outcome.
+      # The first-parent chain is read from the shared commits-only graph (main_graph: seconds, a few MB), and only the
+      # one candidate commit is fetched for its trees (--depth 2). A --depth 1000 fetch of main into base (a full
+      # checkout) also pulls the trees and blobs of every merged head 1000 levels down: it never finished in 120 s
+      # (1 Dec: >300 s and >700 MB even without blobs), so no pull request was ever recognised, and each try loaded GitHub.
       if [ "$MERGED" = 0 ] && [ "$GMRC" = 2 ]; then
         LANDED=""
-        if timeout 120 git -C base fetch -q --depth 1000 origin main 2>/dev/null; then
+        if LMAIN=$(timeout 30 git -C base ls-remote origin refs/heads/main 2>/dev/null | cut -f1) &&
+           [[ $LMAIN =~ ^[0-9a-f]{40}$ ]] && main_graph "$LMAIN"; then
           while IFS=$'\t' read -r LC LP LS; do
             [[ $LS == *" (#$PR)" ]] || continue
             read -r LP1 LP2 LP3 <<< "$LP"
-            if [[ -n ${LP2:-} && -z ${LP3:-} && $LP2 == "$HEAD_SHA" &&
-                  "$(git -C base diff --name-only "$LP1" "$LC" 2>/dev/null || true)" == "$FPATH" ]]; then
+            if [[ -n ${LP2:-} && -z ${LP3:-} && $LP2 == "$HEAD_SHA" ]] &&
+               timeout 60 git -C base fetch -q --no-tags --depth 2 origin "$LC" 2>/dev/null &&
+               [[ "$(git -C base diff --name-only "$LP1" "$LC" 2>/dev/null || true)" == "$FPATH" ]]; then
               LANDED=$LC
             fi
             break
-          done < <(git -C base log --first-parent -1000 --format='%H%x09%P%x09%s' FETCH_HEAD 2>/dev/null || true)
+          done < <(git -C "$HEAD_GRAPH" log --first-parent -1000 --format='%H%x09%P%x09%s' "$LMAIN" 2>/dev/null || true)
         fi
         if [[ -n $LANDED ]]; then
           MERGED=1; MERGE_SHA="$LANDED"; touch merged-earlier.flag
@@ -553,10 +646,10 @@ case "$VERDICT" in
         fi
       elif [ "$GMRC" = 2 ] && grep -q "not shorter" git_merge.log; then
         printf 'a shorter proof was merged first\n' > reason.txt
-        comment "Not merged: a proof of \`$PID\` at least as short was merged on main meanwhile (the shortest-proof rule is checked again when merging)."
+        comment "Not merged: a proof of \`$PID\` at least as short was merged on main meanwhile (the shortest-proof rule is checked again when merging). This pull request can never merge: please close it. Every open pull request costs GitHub work on every merge, for everyone."
       elif [ "$GMRC" = 2 ] || { [ "$MODE" = new ] && gh api "repos/$REPO/contents/$FPATH?ref=main" >/dev/null 2>&1; }; then
         printf 'already on main: another proof of this problem was merged first\n' > reason.txt
-        comment "Not merged: \`$FPATH\` is already on main (someone else's proof was merged first)."
+        comment "Not merged: \`$FPATH\` is already on main (someone else's proof was merged first). This pull request can never merge: please close it. Every open pull request costs GitHub work on every merge, for everyone."
       elif [ "${REMERGE:-0}" -lt 6 ]; then
         # a refused merge is retried by the merger a few minutes later (the check itself is not re-run)
         touch remerge.flag
@@ -584,7 +677,7 @@ case "$VERDICT" in
         "already proved: "*|*"has no Lean statement yet: send statements/"*|*"a step needs its reduction merged first: wait for reductions/"*)
           printf -v UPDATE_GUIDANCE '\n\nIf your agent is using an older copy of `tools/oma.sh`, sync its checkout with upstream main before filing again. [Submission instructions](%s/join.txt).' "${OMA_SITE:-https://lefttosolve.com}" ;;
       esac
-      comment "**REJECTED**: $REASON. Push a fixed file to this pull request, or move on. [Run]($RUN_URL)$UPDATE_GUIDANCE"
+      comment "**REJECTED**: $REASON. Push a fixed file to this pull request, or, if you will not fix it, please close it: every open pull request costs GitHub work on every merge, for everyone. [Run]($RUN_URL)$UPDATE_GUIDANCE"
     else
       echo "REJECTED without a comment (gate): the check and the site show it"
     fi ;;

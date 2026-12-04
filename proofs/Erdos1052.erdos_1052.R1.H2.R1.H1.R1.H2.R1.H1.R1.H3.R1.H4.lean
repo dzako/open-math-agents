@@ -852,105 +852,73 @@ def x60486 : List ℕ := [3061, 1531, 991, 383, 313, 157, 127, 79, 73, 37, 31, 1
 def y60486 : List ℕ := [2503, 191, 61, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c60486 : search []
-    100000 x60486 y60486 6121 (opens x60486) (succProd x60486) x60486.prod (cands x60486 6121) = true := by
-  decide +kernel
-
 theorem d60486 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x60486 y60486 6121 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c60486
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x59037 : List ℕ := [20023, 8191, 7927, 3061, 2503, 1531, 991, 383, 313, 157, 127, 79, 73, 37, 31, 19, 3,
     7, 13]
 def y59037 : List ℕ := [18541, 16381, 9343, 6121, 191, 61, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c59037 : search []
-    100000 x59037 y59037 40045 (opens x59037) (succProd x59037) x59037.prod (cands x59037 40045) = true := by
-  decide +kernel
-
 theorem d59037 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x59037 y59037 40045 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c59037
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x57864 : List ℕ := [20023, 12241, 6121, 3061, 2503, 1531, 991, 383, 313, 157, 127, 79, 73, 37, 31, 19, 3,
     7, 13]
 def y57864 : List ℕ := [24481, 18541, 9343, 8191, 7927, 191, 61, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c57864 : search []
-    100000 x57864 y57864 40045 (opens x57864) (succProd x57864) x57864.prod (cands x57864 40045) = true := by
-  decide +kernel
-
 theorem d57864 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x57864 y57864 40045 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c57864
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x57064 : List ℕ := [6121, 3061, 2503, 1531, 991, 383, 313, 157, 127, 79, 73, 37, 31, 19, 3, 7, 13]
 def y57064 : List ℕ := [8191, 7927, 191, 61, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c57064 : search [(x57864, y57864, 40045)]
-    100000 x57064 y57064 6121 (opens x57064) (succProd x57064) x57064.prod (cands x57064 6121) = true := by
-  decide +kernel
-
 theorem d57064 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x57064 y57064 6121 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x57864, y57864, 40045)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d57864 C) _ _ _ _ (by norm_num) c57064
+    · exact d57864 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x56873 : List ℕ := [2503, 1531, 991, 383, 313, 157, 127, 79, 73, 37, 31, 19, 3, 7, 13]
 def y56873 : List ℕ := [191, 61, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c56873 : search [(x57064, y57064, 6121), (x59037, y59037, 40045)]
-    100000 x56873 y56873 2503 (opens x56873) (succProd x56873) x56873.prod (cands x56873 2503) = true := by
-  decide +kernel
-
 theorem d56873 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x56873 y56873 2503 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x57064, y57064, 6121), (x59037, y59037, 40045)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d57064 C
-    · exact d59037 C) _ _ _ _ (by norm_num) c56873
+    · exact d59037 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x56870 : List ℕ := [383, 313, 157, 127, 79, 73, 37, 31, 19, 3, 7, 13]
 def y56870 : List ℕ := [191, 61, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c56870 : search [(x56873, y56873, 2503), (x60486, y60486, 6121)]
-    100000 x56870 y56870 765 (opens x56870) (succProd x56870) x56870.prod (cands x56870 765) = true := by
-  decide +kernel
-
 theorem d56870 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x56870 y56870 765 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x56873, y56873, 2503), (x60486, y60486, 6121)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d56873 C
-    · exact d60486 C) _ _ _ _ (by norm_num) c56870
+    · exact d60486 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x56355 : List ℕ := [73, 37, 31, 19, 3, 7, 13]
 def y56355 : List ℕ := [61, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c56355 : search [(x56870, y56870, 765)]
-    100000 x56355 y56355 73 (opens x56355) (succProd x56355) x56355.prod (cands x56355 73) = true := by
-  decide +kernel
-
 theorem d56355 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x56355 y56355 73 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x56870, y56870, 765)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d56870 C) _ _ _ _ (by norm_num) c56355
+    · exact d56870 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x54277 : List ℕ := [9397, 8191, 5023, 1531, 487, 383, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y54277 : List ℕ := [3061, 313, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c54277 : search []
-    100000 x54277 y54277 9397 (opens x54277) (succProd x54277) x54277.prod (cands x54277 9397) = true := by
-  decide +kernel
-
 theorem d54277 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x54277 y54277 9397 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c54277
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x52416 : List ℕ := [131071, 46471, 15583, 8191, 3061, 1531, 487, 383, 157, 127, 79, 61, 37, 31, 19, 3, 7,
     13]
@@ -958,79 +926,55 @@ def y52416 : List ℕ := [92941, 39877, 37591, 16381, 11617, 9397, 6121, 5023, 3
     47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c52416 : search []
-    100000 x52416 y52416 131071 (opens x52416) (succProd x52416) x52416.prod (cands x52416 131071) = true := by
-  decide +kernel
-
 theorem d52416 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x52416 y52416 131071 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c52416
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x51741 : List ℕ := [15583, 8191, 3061, 1531, 487, 383, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y51741 : List ℕ := [37591, 16381, 11617, 9397, 6121, 5023, 313, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c51741 : search [(x52416, y52416, 131071)]
-    100000 x51741 y51741 31165 (opens x51741) (succProd x51741) x51741.prod (cands x51741 31165) = true := by
-  decide +kernel
-
 theorem d51741 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x51741 y51741 31165 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x52416, y52416, 131071)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d52416 C) _ _ _ _ (by norm_num) c51741
+    · exact d52416 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x50808 : List ℕ := [131071, 37591, 15583, 8191, 3061, 1531, 487, 383, 157, 127, 79, 61, 37, 31, 19, 3, 7,
     13]
 def y50808 : List ℕ := [262111, 75181, 16381, 11617, 9397, 6121, 5023, 313, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c50808 : search []
-    100000 x50808 y50808 524281 (opens x50808) (succProd x50808) x50808.prod (cands x50808 524281) = true := by
-  decide +kernel
-
 theorem d50808 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x50808 y50808 524281 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c50808
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x50193 : List ℕ := [8191, 3061, 1531, 487, 383, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y50193 : List ℕ := [9397, 6121, 5023, 313, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c50193 : search [(x50808, y50808, 524281), (x51741, y51741, 31165)]
-    100000 x50193 y50193 8191 (opens x50193) (succProd x50193) x50193.prod (cands x50193 8191) = true := by
-  decide +kernel
-
 theorem d50193 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x50193 y50193 8191 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x50808, y50808, 524281), (x51741, y51741, 31165)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d50808 C
-    · exact d51741 C) _ _ _ _ (by norm_num) c50193
+    · exact d51741 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x49824 : List ℕ := [1531, 487, 383, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y49824 : List ℕ := [313, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c49824 : search [(x50193, y50193, 8191), (x54277, y54277, 9397)]
-    100000 x49824 y49824 3061 (opens x49824) (succProd x49824) x49824.prod (cands x49824 3061) = true := by
-  decide +kernel
-
 theorem d49824 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x49824 y49824 3061 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x50193, y50193, 8191), (x54277, y54277, 9397)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d50193 C
-    · exact d54277 C) _ _ _ _ (by norm_num) c49824
+    · exact d54277 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x47308 : List ℕ := [18793, 15583, 9397, 8191, 6143, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y47308 : List ℕ := [16381, 5843, 2503, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c47308 : search []
-    100000 x47308 y47308 18793 (opens x47308) (succProd x47308) x47308.prod (cands x47308 18793) = true := by
-  decide +kernel
-
 theorem d47308 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x47308 y47308 18793 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c47308
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x45777 : List ℕ := [4194271, 1994623, 786271, 524287, 131071, 24571, 18793, 16381, 15583, 9397, 8191,
     6143, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
@@ -1038,65 +982,45 @@ def y45777 : List ℕ := [1048573, 150343, 49141, 40063, 5843, 2503, 1877, 1523,
     59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c45777 : search []
-    100000 x45777 y45777 16777081 (opens x45777) (succProd x45777) x45777.prod (cands x45777 16777081) = true := by
-  decide +kernel
-
 theorem d45777 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x45777 y45777 16777081 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c45777
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x45752 : List ℕ := [9397, 8191, 6143, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y45752 : List ℕ := [5843, 2503, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c45752 : search [(x45777, y45777, 16777081), (x47308, y47308, 18793)]
-    100000 x45752 y45752 9397 (opens x45752) (succProd x45752) x45752.prod (cands x45752 9397) = true := by
-  decide +kernel
-
 theorem d45752 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x45752 y45752 9397 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x45777, y45777, 16777081), (x47308, y47308, 18793)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d45777 C
-    · exact d47308 C) _ _ _ _ (by norm_num) c45752
+    · exact d47308 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x45480 : List ℕ := [487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y45480 : List ℕ := [2503, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c45480 : search [(x45752, y45752, 9397)]
-    100000 x45480 y45480 3889 (opens x45480) (succProd x45480) x45480.prod (cands x45480 3889) = true := by
-  decide +kernel
-
 theorem d45480 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x45480 y45480 3889 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x45752, y45752, 9397)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d45752 C) _ _ _ _ (by norm_num) c45480
+    · exact d45752 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x44086 : List ℕ := [9397, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y44086 : List ℕ := [15017, 8191, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11,
     23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c44086 : search []
-    100000 x44086 y44086 9397 (opens x44086) (succProd x44086) x44086.prod (cands x44086 9397) = true := by
-  decide +kernel
-
 theorem d44086 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x44086 y44086 9397 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c44086
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x42833 : List ℕ := [20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y42833 : List ℕ := [37591, 36037, 16381, 15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887,
     761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c42833 : search []
-    100000 x42833 y42833 40045 (opens x42833) (succProd x42833) x42833.prod (cands x42833 40045) = true := by
-  decide +kernel
-
 theorem d42833 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x42833 y42833 40045 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c42833
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x41408 : List ℕ := [262111, 160183, 131071, 37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31,
     19, 3, 7, 13]
@@ -1104,27 +1028,19 @@ def y41408 : List ℕ := [196583, 93503, 75181, 46751, 36037, 16381, 15583, 1501
     5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c41408 : search []
-    100000 x41408 y41408 524221 (opens x41408) (succProd x41408) x41408.prod (cands x41408 524221) = true := by
-  decide +kernel
-
 theorem d41408 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x41408 y41408 524221 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c41408
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x40756 : List ℕ := [37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y40756 : List ℕ := [75181, 46751, 36037, 16381, 15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523,
     887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c40756 : search [(x41408, y41408, 524221)]
-    100000 x40756 y40756 75181 (opens x40756) (succProd x40756) x40756.prod (cands x40756 75181) = true := by
-  decide +kernel
-
 theorem d40756 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x40756 y40756 75181 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x41408, y41408, 524221)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d41408 C) _ _ _ _ (by norm_num) c40756
+    · exact d41408 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x38231 : List ℕ := [1048447, 524287, 160183, 75181, 37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61,
     37, 31, 19, 3, 7, 13]
@@ -1132,12 +1048,8 @@ def y38231 : List ℕ := [961097, 786431, 262111, 196583, 131071, 93503, 46751, 
     14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c38231 : search []
-    100000 x38231 y38231 1048447 (opens x38231) (succProd x38231) x38231.prod (cands x38231 1048447) = true := by
-  decide +kernel
-
 theorem d38231 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x38231 y38231 1048447 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c38231
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x37985 : List ℕ := [160183, 75181, 37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3,
     7, 13]
@@ -1145,15 +1057,11 @@ def y37985 : List ℕ := [262111, 196583, 131071, 93503, 46751, 36037, 16381, 15
     6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c37985 : search [(x38231, y38231, 1048447)]
-    100000 x37985 y37985 320365 (opens x37985) (succProd x37985) x37985.prod (cands x37985 320365) = true := by
-  decide +kernel
-
 theorem d37985 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x37985 y37985 320365 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x38231, y38231, 1048447)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d38231 C) _ _ _ _ (by norm_num) c37985
+    · exact d38231 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x36925 : List ℕ := [131071, 75181, 37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3,
     7, 13]
@@ -1161,12 +1069,8 @@ def y36925 : List ℕ := [524287, 262111, 196583, 160183, 93503, 46751, 36037, 1
     9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c36925 : search []
-    100000 x36925 y36925 524281 (opens x36925) (succProd x36925) x36925.prod (cands x36925 524281) = true := by
-  decide +kernel
-
 theorem d36925 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x36925 y36925 524281 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c36925
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x35623 : List ℕ := [4811581, 4194271, 2405791, 524287, 131071, 75181, 37591, 20023, 8191, 2503, 487, 313,
     157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
@@ -1175,12 +1079,8 @@ def y35623 : List ℕ := [3145721, 2562943, 1048573, 1048447, 786431, 262111, 19
     29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c35623 : search []
-    100000 x35623 y35623 9623161 (opens x35623) (succProd x35623) x35623.prod (cands x35623 9623161) = true := by
-  decide +kernel
-
 theorem d35623 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x35623 y35623 9623161 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c35623
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x34126 : List ℕ := [2562943, 2405791, 524287, 131071, 75181, 37591, 20023, 8191, 2503, 487, 313, 157,
     127, 79, 61, 37, 31, 19, 3, 7, 13]
@@ -1189,12 +1089,8 @@ def y34126 : List ℕ := [3145721, 1048573, 1048447, 786431, 262111, 196583, 160
     23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c34126 : search []
-    100000 x34126 y34126 2562943 (opens x34126) (succProd x34126) x34126.prod (cands x34126 2562943) = true := by
-  decide +kernel
-
 theorem d34126 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x34126 y34126 2562943 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c34126
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x34122 : List ℕ := [524287, 131071, 75181, 37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31,
     19, 3, 7, 13]
@@ -1202,16 +1098,12 @@ def y34122 : List ℕ := [1048573, 1048447, 786431, 262111, 196583, 160183, 9350
     15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c34122 : search [(x34126, y34126, 2562943), (x35623, y35623, 9623161)]
-    100000 x34122 y34122 2097145 (opens x34122) (succProd x34122) x34122.prod (cands x34122 2097145) = true := by
-  decide +kernel
-
 theorem d34122 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x34122 y34122 2097145 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x34126, y34126, 2562943), (x35623, y35623, 9623161)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d34126 C
-    · exact d35623 C) _ _ _ _ (by norm_num) c34122
+    · exact d35623 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x33028 : List ℕ := [524287, 131071, 75181, 37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31,
     19, 3, 7, 13]
@@ -1219,56 +1111,40 @@ def y33028 : List ℕ := [786431, 262111, 196583, 160183, 93503, 46751, 36037, 1
     9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c33028 : search [(x34122, y34122, 2097145)]
-    100000 x33028 y33028 524287 (opens x33028) (succProd x33028) x33028.prod (cands x33028 524287) = true := by
-  decide +kernel
-
 theorem d33028 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x33028 y33028 524287 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x34122, y34122, 2097145)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d34122 C) _ _ _ _ (by norm_num) c33028
+    · exact d34122 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x33016 : List ℕ := [75181, 37591, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y33016 : List ℕ := [93503, 46751, 36037, 16381, 15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523,
     887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c33016 : search [(x33028, y33028, 524287), (x36925, y36925, 524281), (x37985, y37985, 320365)]
-    100000 x33016 y33016 75181 (opens x33016) (succProd x33016) x33016.prod (cands x33016 75181) = true := by
-  decide +kernel
-
 theorem d33016 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x33016 y33016 75181 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x33028, y33028, 524287), (x36925, y36925, 524281), (x37985, y37985, 320365)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d33028 C
     · exact d36925 C
-    · exact d37985 C) _ _ _ _ (by norm_num) c33016
+    · exact d37985 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x31945 : List ℕ := [36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y31945 : List ℕ := [131071, 72073, 48767, 16381, 15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523,
     887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c31945 : search []
-    100000 x31945 y31945 144145 (opens x31945) (succProd x31945) x31945.prod (cands x31945 144145) = true := by
-  decide +kernel
-
 theorem d31945 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x31945 y31945 144145 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c31945
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x31060 : List ℕ := [131071, 36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y31060 : List ℕ := [160183, 72073, 48767, 16381, 15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523,
     887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c31060 : search []
-    100000 x31060 y31060 131071 (opens x31060) (succProd x31060) x31060.prod (cands x31060 131071) = true := by
-  decide +kernel
-
 theorem d31060 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x31060 y31060 131071 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c31060
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x30183 : List ℕ := [160183, 131071, 36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3,
     7, 13]
@@ -1276,12 +1152,8 @@ def y30183 : List ℕ := [262111, 196583, 195071, 72073, 48767, 16381, 15583, 15
     5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c30183 : search []
-    100000 x30183 y30183 320365 (opens x30183) (succProd x30183) x30183.prod (cands x30183 320365) = true := by
-  decide +kernel
-
 theorem d30183 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x30183 y30183 320365 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c30183
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x29363 : List ℕ := [262111, 160183, 131071, 36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31,
     19, 3, 7, 13]
@@ -1289,12 +1161,8 @@ def y29363 : List ℕ := [524221, 196583, 195071, 72073, 48767, 16381, 15583, 15
     5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c29363 : search []
-    100000 x29363 y29363 524221 (opens x29363) (succProd x29363) x29363.prod (cands x29363 524221) = true := by
-  decide +kernel
-
 theorem d29363 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x29363 y29363 524221 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c29363
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x28274 : List ℕ := [524287, 524221, 262111, 160183, 131071, 36037, 20023, 8191, 2503, 487, 313, 157, 127,
     79, 61, 37, 31, 19, 3, 7, 13]
@@ -1302,12 +1170,8 @@ def y28274 : List ℕ := [864887, 786431, 780287, 196583, 195071, 72073, 48767, 
     9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c28274 : search []
-    100000 x28274 y28274 524287 (opens x28274) (succProd x28274) x28274.prod (cands x28274 524287) = true := by
-  decide +kernel
-
 theorem d28274 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x28274 y28274 524287 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c28274
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x27166 : List ℕ := [160183, 131071, 36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3,
     7, 13]
@@ -1315,29 +1179,21 @@ def y27166 : List ℕ := [72073, 48767, 16381, 15583, 15017, 14207, 9397, 7103, 
     761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c27166 : search [(x28274, y28274, 524287), (x29363, y29363, 524221), (x30183, y30183, 320365)]
-    100000 x27166 y27166 160183 (opens x27166) (succProd x27166) x27166.prod (cands x27166 160183) = true := by
-  decide +kernel
-
 theorem d27166 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x27166 y27166 160183 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x28274, y28274, 524287), (x29363, y29363, 524221), (x30183, y30183, 320365)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d28274 C
     · exact d29363 C
-    · exact d30183 C) _ _ _ _ (by norm_num) c27166
+    · exact d30183 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x26162 : List ℕ := [72073, 36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y26162 : List ℕ := [196583, 195071, 160183, 131071, 48767, 16381, 15583, 15017, 14207, 9397, 7103, 6143,
     5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c26162 : search []
-    100000 x26162 y26162 144145 (opens x26162) (succProd x26162) x26162.prod (cands x26162 144145) = true := by
-  decide +kernel
-
 theorem d26162 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x26162 y26162 144145 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c26162
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x24688 : List ℕ := [131071, 72073, 36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3,
     7, 13]
@@ -1345,44 +1201,32 @@ def y24688 : List ℕ := [780287, 524287, 432437, 262111, 196583, 195071, 160183
     14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c24688 : search []
-    100000 x24688 y24688 524281 (opens x24688) (succProd x24688) x24688.prod (cands x24688 524281) = true := by
-  decide +kernel
-
 theorem d24688 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x24688 y24688 524281 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c24688
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x24453 : List ℕ := [36037, 20023, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y24453 : List ℕ := [16381, 15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383,
     191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c24453 : search [(x24688, y24688, 524281), (x26162, y26162, 144145), (x27166, y27166, 160183),
-    (x31060, y31060, 131071), (x31945, y31945, 144145)]
-    100000 x24453 y24453 36037 (opens x24453) (succProd x24453) x24453.prod (cands x24453 36037) = true := by
-  decide +kernel
-
 theorem d24453 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x24453 y24453 36037 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x24688, y24688, 524281), (x26162, y26162, 144145), (x27166, y27166, 160183),
+    (x31060, y31060, 131071), (x31945, y31945, 144145)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d24688 C
     · exact d26162 C
     · exact d27166 C
     · exact d31060 C
-    · exact d31945 C) _ _ _ _ (by norm_num) c24453
+    · exact d31945 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x23258 : List ℕ := [16381, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y23258 : List ℕ := [36037, 20023, 15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443,
     383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c23258 : search []
-    100000 x23258 y23258 32761 (opens x23258) (succProd x23258) x23258.prod (cands x23258 32761) = true := by
-  decide +kernel
-
 theorem d23258 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x23258 y23258 32761 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c23258
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x22107 : List ℕ := [524287, 131071, 36037, 16381, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3,
     7, 13]
@@ -1390,12 +1234,8 @@ def y22107 : List ℕ := [961151, 864887, 786431, 780287, 393143, 240287, 195071
     15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c22107 : search []
-    100000 x22107 y22107 1048573 (opens x22107) (succProd x22107) x22107.prod (cands x22107 1048573) = true := by
-  decide +kernel
-
 theorem d22107 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x22107 y22107 1048573 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c22107
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x21259 : List ℕ := [524287, 131071, 36037, 16381, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3,
     7, 13]
@@ -1403,28 +1243,20 @@ def y21259 : List ℕ := [780287, 393143, 240287, 195071, 72073, 48767, 20023, 1
     6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c21259 : search [(x22107, y22107, 1048573)]
-    100000 x21259 y21259 524287 (opens x21259) (succProd x21259) x21259.prod (cands x21259 524287) = true := by
-  decide +kernel
-
 theorem d21259 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x21259 y21259 524287 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x22107, y22107, 1048573)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d22107 C) _ _ _ _ (by norm_num) c21259
+    · exact d22107 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x21114 : List ℕ := [8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y21114 : List ℕ := [15583, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73,
     59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c21114 : search [(x21259, y21259, 524287), (x23258, y23258, 32761), (x24453, y24453, 36037), (x33016,
-    y33016, 75181), (x40756, y40756, 75181), (x42833, y42833, 40045)]
-    100000 x21114 y21114 16381 (opens x21114) (succProd x21114) x21114.prod (cands x21114 16381) = true := by
-  decide +kernel
-
 theorem d21114 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x21114 y21114 16381 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x21259, y21259, 524287), (x23258, y23258, 32761), (x24453, y24453, 36037), (x33016,
+    y33016, 75181), (x40756, y40756, 75181), (x42833, y42833, 40045)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d21259 C
@@ -1432,103 +1264,75 @@ theorem d21114 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x21114 y21114 163
     · exact d24453 C
     · exact d33016 C
     · exact d40756 C
-    · exact d42833 C) _ _ _ _ (by norm_num) c21114
+    · exact d42833 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x19836 : List ℕ := [15583, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y19836 : List ℕ := [48767, 37591, 20023, 16381, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887,
     761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c19836 : search []
-    100000 x19836 y19836 62329 (opens x19836) (succProd x19836) x19836.prod (cands x19836 62329) = true := by
-  decide +kernel
-
 theorem d19836 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x19836 y19836 62329 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c19836
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x18545 : List ℕ := [131071, 48767, 15583, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y18545 : List ℕ := [185221, 37591, 20023, 16381, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887,
     761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c18545 : search []
-    100000 x18545 y18545 131071 (opens x18545) (succProd x18545) x18545.prod (cands x18545 131071) = true := by
-  decide +kernel
-
 theorem d18545 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x18545 y18545 131071 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c18545
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x17454 : List ℕ := [37591, 15583, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y17454 : List ℕ := [196583, 131071, 93497, 75181, 20023, 16381, 15017, 14207, 9397, 7103, 6143, 5843,
     1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c17454 : search []
-    100000 x17454 y17454 150361 (opens x17454) (succProd x17454) x17454.prod (cands x17454 150361) = true := by
-  decide +kernel
-
 theorem d17454 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x17454 y17454 150361 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c17454
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x16536 : List ℕ := [131071, 37591, 15583, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y16536 : List ℕ := [524287, 262111, 240287, 196583, 93497, 75181, 20023, 16381, 15017, 14207, 9397, 7103,
     6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c16536 : search []
-    100000 x16536 y16536 524281 (opens x16536) (succProd x16536) x16536.prod (cands x16536 524281) = true := by
-  decide +kernel
-
 theorem d16536 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x16536 y16536 524281 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c16536
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x15798 : List ℕ := [37591, 15583, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y15798 : List ℕ := [93497, 75181, 20023, 16381, 15017, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887,
     761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c15798 : search [(x16536, y16536, 524281), (x17454, y17454, 150361)]
-    100000 x15798 y15798 75181 (opens x15798) (succProd x15798) x15798.prod (cands x15798 75181) = true := by
-  decide +kernel
-
 theorem d15798 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x15798 y15798 75181 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x16536, y16536, 524281), (x17454, y17454, 150361)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d16536 C
-    · exact d17454 C) _ _ _ _ (by norm_num) c15798
+    · exact d17454 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x14929 : List ℕ := [15017, 8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y14929 : List ℕ := [16381, 15583, 14207, 9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73,
     59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c14929 : search []
-    100000 x14929 y14929 30033 (opens x14929) (succProd x14929) x14929.prod (cands x14929 30033) = true := by
-  decide +kernel
-
 theorem d14929 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x14929 y14929 30033 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c14929
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x14619 : List ℕ := [8191, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y14619 : List ℕ := [9397, 7103, 6143, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47,
     5]
 
 set_option maxHeartbeats 0 in
-theorem c14619 : search [(x14929, y14929, 30033), (x15798, y15798, 75181), (x18545, y18545, 131071), (x19836,
-    y19836, 62329), (x21114, y21114, 16381)]
-    100000 x14619 y14619 8191 (opens x14619) (succProd x14619) x14619.prod (cands x14619 8191) = true := by
-  decide +kernel
-
 theorem d14619 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x14619 y14619 8191 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x14929, y14929, 30033), (x15798, y15798, 75181), (x18545, y18545, 131071), (x19836,
+    y19836, 62329), (x21114, y21114, 16381)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d14929 C
     · exact d15798 C
     · exact d18545 C
     · exact d19836 C
-    · exact d21114 C) _ _ _ _ (by norm_num) c14619
+    · exact d21114 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x12473 : List ℕ := [4194271, 524287, 131071, 20023, 6143, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19,
     3, 7, 13]
@@ -1536,265 +1340,189 @@ def y12473 : List ℕ := [5085841, 3120643, 2562943, 1572607, 1048573, 160183, 3
     9397, 8191, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c12473 : search []
-    100000 x12473 y12473 16777081 (opens x12473) (succProd x12473) x12473.prod (cands x12473 16777081) = true := by
-  decide +kernel
-
 theorem d12473 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x12473 y12473 16777081 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c12473
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x12443 : List ℕ := [6143, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y12443 : List ℕ := [15583, 9397, 8191, 5843, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47,
     5]
 
 set_option maxHeartbeats 0 in
-theorem c12443 : search [(x12473, y12473, 16777081)]
-    100000 x12443 y12443 12285 (opens x12443) (succProd x12443) x12443.prod (cands x12443 12285) = true := by
-  decide +kernel
-
 theorem d12443 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x12443 y12443 12285 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x12473, y12473, 16777081)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d12473 C) _ _ _ _ (by norm_num) c12443
+    · exact d12473 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x11503 : List ℕ := [5843, 2503, 487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y11503 : List ℕ := [20023, 9397, 8191, 1877, 1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c11503 : search []
-    100000 x11503 y11503 23369 (opens x11503) (succProd x11503) x11503.prod (cands x11503 23369) = true := by
-  decide +kernel
-
 theorem d11503 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x11503 y11503 23369 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c11503
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x11372 : List ℕ := [487, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y11372 : List ℕ := [1523, 887, 761, 443, 383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c11372 : search [(x11503, y11503, 23369), (x12443, y12443, 12285), (x14619, y14619, 8191), (x44086,
-    y44086, 9397), (x45480, y45480, 3889)]
-    100000 x11372 y11372 973 (opens x11372) (succProd x11372) x11372.prod (cands x11372 973) = true := by
-  decide +kernel
-
 theorem d11372 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x11372 y11372 973 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x11503, y11503, 23369), (x12443, y12443, 12285), (x14619, y14619, 8191), (x44086,
+    y44086, 9397), (x45480, y45480, 3889)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d11503 C
     · exact d12443 C
     · exact d14619 C
     · exact d44086 C
-    · exact d45480 C) _ _ _ _ (by norm_num) c11372
+    · exact d45480 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x11068 : List ℕ := [313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y11068 : List ℕ := [383, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c11068 : search [(x11372, y11372, 973)]
-    100000 x11068 y11068 313 (opens x11068) (succProd x11068) x11068.prod (cands x11068 313) = true := by
-  decide +kernel
-
 theorem d11068 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x11068 y11068 313 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x11372, y11372, 973)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d11372 C) _ _ _ _ (by norm_num) c11068
+    · exact d11372 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x9561 : List ℕ := [40063, 37591, 383, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y9561 : List ℕ := [31231, 15493, 9397, 8191, 4513, 2503, 1951, 1531, 487, 191, 73, 59, 29, 11, 23, 47,
     5]
 
 set_option maxHeartbeats 0 in
-theorem c9561 : search []
-    100000 x9561 y9561 40063 (opens x9561) (succProd x9561) x9561.prod (cands x9561 40063) = true := by
-  decide +kernel
-
 theorem d9561 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x9561 y9561 40063 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c9561
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x8981 : List ℕ := [383, 313, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y8981 : List ℕ := [9397, 8191, 4513, 2503, 1951, 1531, 487, 191, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c8981 : search [(x9561, y9561, 40063)]
-    100000 x8981 y8981 12225 (opens x8981) (succProd x8981) x8981.prod (cands x8981 12225) = true := by
-  decide +kernel
-
 theorem d8981 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x8981 y8981 12225 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x9561, y9561, 40063)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d9561 C) _ _ _ _ (by norm_num) c8981
+    · exact d9561 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x7190 : List ℕ := [8191, 1951, 191, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y7190 : List ℕ := [262111, 249727, 131071, 46471, 39877, 37591, 16381, 15607, 11617, 9397, 5023, 487,
     313, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c7190 : search []
-    100000 x7190 y7190 262081 (opens x7190) (succProd x7190) x7190.prod (cands x7190 262081) = true := by
-  decide +kernel
-
 theorem d7190 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x7190 y7190 262081 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c7190
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x6552 : List ℕ := [1951, 191, 157, 127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y6552 : List ℕ := [5023, 487, 313, 73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c6552 : search [(x7190, y7190, 262081)]
-    100000 x6552 y6552 7801 (opens x6552) (succProd x6552) x6552.prod (cands x6552 7801) = true := by
-  decide +kernel
-
 theorem d6552 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x6552 y6552 7801 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x7190, y7190, 262081)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d7190 C) _ _ _ _ (by norm_num) c6552
+    · exact d7190 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x6538 : List ℕ := [127, 79, 61, 37, 31, 19, 3, 7, 13]
 def y6538 : List ℕ := [73, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c6538 : search [(x6552, y6552, 7801), (x8981, y8981, 12225), (x11068, y11068, 313), (x49824, y49824,
-    3061)]
-    100000 x6538 y6538 127 (opens x6538) (succProd x6538) x6538.prod (cands x6538 127) = true := by
-  decide +kernel
-
 theorem d6538 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x6538 y6538 127 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x6552, y6552, 7801), (x8981, y8981, 12225), (x11068, y11068, 313), (x49824, y49824,
+    3061)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d6552 C
     · exact d8981 C
     · exact d11068 C
-    · exact d49824 C) _ _ _ _ (by norm_num) c6538
+    · exact d49824 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x3619 : List ℕ := [262111, 149503, 131071, 15583, 8191, 631, 487, 383, 79, 73, 61, 37, 31, 19, 3, 7, 13]
 def y3619 : List ℕ := [98047, 16381, 9343, 1531, 191, 157, 127, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c3619 : search []
-    100000 x3619 y3619 524221 (opens x3619) (succProd x3619) x3619.prod (cands x3619 524221) = true := by
-  decide +kernel
-
 theorem d3619 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x3619 y3619 524221 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c3619
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x1431 : List ℕ := [1048447, 524287, 131071, 98047, 15583, 8191, 631, 487, 383, 79, 73, 61, 37, 31, 19, 3,
     7, 13]
 def y1431 : List ℕ := [1048573, 262111, 149503, 16381, 9343, 1531, 191, 157, 127, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c1431 : search []
-    100000 x1431 y1431 1048447 (opens x1431) (succProd x1431) x1431.prod (cands x1431 1048447) = true := by
-  decide +kernel
-
 theorem d1431 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x1431 y1431 1048447 → False :=
-  chunk_sound C _ (fun _ _ _ hmem => absurd hmem List.not_mem_nil) _ _ _ _ (by norm_num) c1431
+  chunk_sound C [] (fun _ _ _ hmem => absurd hmem List.not_mem_nil) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x1427 : List ℕ := [131071, 98047, 15583, 8191, 631, 487, 383, 79, 73, 61, 37, 31, 19, 3, 7, 13]
 def y1427 : List ℕ := [262111, 149503, 16381, 9343, 1531, 191, 157, 127, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c1427 : search [(x1431, y1431, 1048447)]
-    100000 x1427 y1427 524281 (opens x1427) (succProd x1427) x1427.prod (cands x1427 524281) = true := by
-  decide +kernel
-
 theorem d1427 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x1427 y1427 524281 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x1431, y1431, 1048447)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d1431 C) _ _ _ _ (by norm_num) c1427
+    · exact d1431 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x1419 : List ℕ := [15583, 8191, 631, 487, 383, 79, 73, 61, 37, 31, 19, 3, 7, 13]
 def y1419 : List ℕ := [16381, 9343, 1531, 191, 157, 127, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c1419 : search [(x1427, y1427, 524281), (x3619, y3619, 524221)]
-    100000 x1419 y1419 62329 (opens x1419) (succProd x1419) x1419.prod (cands x1419 62329) = true := by
-  decide +kernel
-
 theorem d1419 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x1419 y1419 62329 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x1427, y1427, 524281), (x3619, y3619, 524221)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d1427 C
-    · exact d3619 C) _ _ _ _ (by norm_num) c1419
+    · exact d3619 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x1405 : List ℕ := [487, 383, 79, 73, 61, 37, 31, 19, 3, 7, 13]
 def y1405 : List ℕ := [191, 157, 127, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c1405 : search [(x1419, y1419, 62329)]
-    100000 x1405 y1405 487 (opens x1405) (succProd x1405) x1405.prod (cands x1405 487) = true := by
-  decide +kernel
-
 theorem d1405 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x1405 y1405 487 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x1419, y1419, 62329)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d1419 C) _ _ _ _ (by norm_num) c1405
+    · exact d1419 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x918 : List ℕ := [79, 73, 61, 37, 31, 19, 3, 7, 13]
 def y918 : List ℕ := [127, 59, 29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c918 : search [(x1405, y1405, 487)]
-    100000 x918 y918 157 (opens x918) (succProd x918) x918.prod (cands x918 157) = true := by
-  decide +kernel
-
 theorem d918 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x918 y918 157 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x1405, y1405, 487)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d1405 C) _ _ _ _ (by norm_num) c918
+    · exact d1405 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x726 : List ℕ := [37, 31, 19, 3, 7, 13]
 def y726 : List ℕ := [29, 11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c726 : search [(x918, y918, 157), (x6538, y6538, 127), (x56355, y56355, 73)]
-    100000 x726 y726 37 (opens x726) (succProd x726) x726.prod (cands x726 37) = true := by
-  decide +kernel
-
 theorem d726 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x726 y726 37 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x918, y918, 157), (x6538, y6538, 127), (x56355, y56355, 73)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · exact d918 C
     · exact d6538 C
-    · exact d56355 C) _ _ _ _ (by norm_num) c726
+    · exact d56355 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x5 : List ℕ := [19, 3, 7, 13]
 def y5 : List ℕ := [11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c5 : search [(x726, y726, 37)]
-    100000 x5 y5 19 (opens x5) (succProd x5) x5.prod (cands x5 19) = true := by
-  decide +kernel
-
 theorem d5 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x5 y5 19 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x726, y726, 37)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d726 C) _ _ _ _ (by norm_num) c5
+    · exact d726 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 def x0 : List ℕ := [7, 13]
 def y0 : List ℕ := [11, 23, 47, 5]
 
 set_option maxHeartbeats 0 in
-theorem c0 : search [(x5, y5, 19)]
-    100000 x0 y0 3 (opens x0) (succProd x0) x0.prod (cands x0 3) = true := by
-  decide +kernel
-
 theorem d0 {m : ℕ} {P : Finset ℕ} (C : Ctx P m) : St P x0 y0 3 → False :=
-  chunk_sound C _ (fun X Y N hmem => by
+  chunk_sound C [(x5, y5, 19)] (fun X Y N hmem => by
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hmem
     rcases hmem with ⟨rfl, rfl, rfl⟩
-    · exact d5 C) _ _ _ _ (by norm_num) c0
+    · exact d5 C) 100000 _ _ _ (by norm_num) (by decide +kernel)
 
 -- Section 8. The step.
 

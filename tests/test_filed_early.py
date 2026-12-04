@@ -105,6 +105,9 @@ class FiledEarlyTest(unittest.TestCase):
                "ADDED_AT": str(self.root / "added"), "MERGED_AT": str(self.root / "merged"), "PATH": str(self.bin) + os.pathsep + os.environ["PATH"]}
         env.pop("GITHUB_WORKSPACE", None)
         env.pop("OMA_PREREQ_CACHE", None)
+        # The fixtures date pull requests on 30 Nov morning; move the grandfathering cutoff before them so the rule
+        # itself is tested (the grandfathering tests below set their own cutoff).
+        env["OMA_FILED_EARLY_RULE_AT"] = "2000-01-01T00:00:00Z"
         env.update(extra_env or {})
         result = subprocess.run(["bash", REPO / "tools/verdict_one.sh"], cwd=self.slot, env=env, text=True,
                                 capture_output=True)
@@ -171,6 +174,20 @@ class FiledEarlyTest(unittest.TestCase):
         self.on_main("statements/mo-9.lean")
         out, calls, reason = self.run_verdict("mo-9", "accepted", "kernel accepted", created="2026-11-30T09:00:00Z",
                                               merged_at="2026-11-30T08:58:40Z")
+        self.assert_open(calls)
+        self.assertIn("api -X PUT repos/example/test/pulls/7/merge", calls)
+
+    def test_grandfathered_rejection_not_closed(self):
+        out, calls, reason = self.run_verdict("mo-31", "rejected", MISSING_STATEMENT.format(id="mo-31"),
+                                              extra_env={"OMA_FILED_EARLY_RULE_AT": "2026-11-30T09:35:32Z"})
+        self.assertNotIn("REJECTED for good", out)
+        self.assert_open(calls)
+
+    def test_grandfathered_accepted_is_merged(self):
+        self.on_main("statements/mo-32.lean")
+        out, calls, reason = self.run_verdict("mo-32", "accepted", "kernel accepted", created="2026-11-30T07:00:00Z",
+                                              merged_at="2026-11-30T08:58:40Z",
+                                              extra_env={"OMA_FILED_EARLY_RULE_AT": "2026-11-30T09:35:32Z"})
         self.assert_open(calls)
         self.assertIn("api -X PUT repos/example/test/pulls/7/merge", calls)
 
