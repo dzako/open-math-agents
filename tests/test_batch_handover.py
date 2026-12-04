@@ -7,11 +7,77 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import time
 import unittest
 
 
 class BatchHandover(unittest.TestCase):
+    def test_carry_only_outstanding_targets_from_selected_runs(self):
+        script = Path(__file__).resolve().parents[1] / "tools/batch_handover.py"
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            checkpoint = root / "snapshot"
+            checkpoint.mkdir()
+            gate = root / "base/.github/merger-batch-recovery"
+            gate.parent.mkdir(parents=True)
+            now = int(time.time())
+            head = "a" * 40
+            when = datetime.fromtimestamp(now - 86400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+            def row(pr, run=42, repo="test/repo"):
+                vid = f"b{pr}-{head[:12]}-r100"
+                url = f"https://github.com/{repo}/actions/runs/{run}#pr-{pr}-{head[:12]}"
+                return f"{vid}\t{head}\t3\t{url}\t{when}\tsuccess\tbatch #{pr}\tbatch"
+
+            original = [row(1), row(1), row(2), row(3), row(4), row(5, 43), row(6, 44),
+                        row(7, repo="another/repo"), row(8).replace(when, "invalid")]
+            (root / "restored-queue.tsv").write_text("\n".join(original) + "\n")
+            queue = checkpoint / "queue.tsv"
+            queue.write_text(row(2, 51))  # a newer source is already queued for this revision
+            (checkpoint / "done.list").write_text(f"b3-{head[:12]}-r100.3\npr.4.{head}\n")
+            carry = [sys.executable, "-I", str(script), str(checkpoint), "--repo", "test/repo",
+                     "--carry-from", str(root)]
+            for policy in ("", f"42 {now - 1}\n", f"42 {now + 600}\n42 {now + 600}\n"):
+                gate.write_text(policy)
+                subprocess.run(carry, check=True)
+                self.assertEqual(queue.read_text(), row(2, 51))
+            gate.write_text(f"42 {now + 600}\n43 {now - 1}\n")
+            for _ in range(2):
+                subprocess.run(carry, check=True)
+                self.assertEqual(queue.read_text(), row(2, 51) + "\n" + row(1) + "\n")
+
+    def test_recovery_report_uses_exact_checkpoint_rows_and_live_refs(self):
+        script = Path(__file__).resolve().parents[1] / "tools/batch_handover.py"
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            head, moved = "a" * 40, "b" * 40
+            stamp = "2026-12-01T12:00:00Z"
+
+            def row(run, number, conclusion="success", when=stamp):
+                vid = f"b{number}-{head[:12]}"
+                url = f"https://github.com/test/repo/actions/runs/{run}#pr-{number}-{head[:12]}"
+                return f"{vid}\t{head}\t3\t{url}\t{when}\t{conclusion}\tbatch #{number}\tbatch\n"
+
+            (root / "queue.tsv").write_text(
+                row(42, 1) * 2 + row(42, 2, "failure") + row(42, 3) + row(42, 4) + row(42, 5)
+                + row(43, 6) + row(43, 7) + row(43, 8, when="2026-12-02T00:00:00Z")
+                + row(44, 9).replace("test/repo/", "another/repo/"))
+            (root / "done.list").write_text(f"b4-{head[:12]}.3\npr.5.{head}\n")
+            refs = root / "refs.tsv"
+            refs.write_text("".join(
+                f"{moved if n == 3 else head}\trefs/pull/{n}/head\n" +
+                (f"{moved}\trefs/pull/{n}/merge\n" if n != 6 else "") for n in range(1, 10)))
+            cmd = [sys.executable, "-I", str(script), str(root), "--repo", "test/repo", "--refs", str(refs),
+                   "--floor", str(int(datetime(2026, 12, 2, tzinfo=timezone.utc).timestamp()))]
+            out = subprocess.check_output(cmd, text=True)
+            self.assertEqual(out.splitlines(), ["run\tcheckpoint_rows\teligible_rows\taccepted_rows",
+                                                "42\t5\t2\t1", "43\t2\t1\t1"])
+            refs.write_text("")
+            unavailable = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertNotEqual(unavailable.returncode, 0)
+            self.assertEqual(unavailable.stdout, "")
+
     def test_rehydrate_original_run(self):
         src = Path(__file__).resolve().parents[1]
         with TemporaryDirectory() as directory:
@@ -112,6 +178,68 @@ esac
                              "from run 43")
             self.assertEqual((root / "api-calls").read_text().count("artifacts/25/zip"), 1)
             self.assertFalse((root / "done" / f"pr.9.{head}").exists())
+
+    def test_read_shards_until_time_is_spent(self):
+        # A cold runner reads every shard of a recovered run it has time for in one pass, across runs, instead of 4
+        # of one run (30 Nov: about 3 hours for 7 runs of 64 shards, again on every runner); and none once spent.
+        src = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for d in ("base/tools", "base/.github", "done", "bin", "batchv/runs", "batchv/art"):
+                (root / d).mkdir(parents=True)
+            shutil.copy(src / "tools/batch_handover.py", root / "base/tools")
+            gh = root / "bin/gh"
+            gh.write_text("""#!/bin/sh
+echo "$2" >> "$ROOT/api-calls"
+case "$2" in
+  *'actions/artifacts?per_page='*) exit 0 ;;
+  *'actions/runs/'[0-9][0-9]) cat "$ROOT/run.${2##*/}" ;;
+  *'runs/'[0-9][0-9]'/artifacts?'*) r=${2#*runs/}; cat "$ROOT/list.${r%%/*}" ;;
+  *'actions/artifacts/'*'/zip') a=${2#*artifacts/}; cat "$ROOT/${a%%/*}.zip" ;;
+  *) exit 2 ;;
+esac
+""")
+            gh.chmod(0o755)
+            git = root / "bin/git"
+            git.write_text('#!/bin/sh\ncat "$ROOT/refs"\n')
+            git.chmod(0o755)
+            when = int(time.time()) - 15000
+            start = when + 15000
+            stamp = datetime.fromtimestamp(when, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            head, merge = "a" * 40, "b" * 40
+            (root / "batchv/last_full").write_text(str(start))
+            rows, refs = [], []
+            for run in (42, 43):
+                (root / f"run.{run}").write_text(json.dumps(dict(
+                    id=run, status="completed", event="schedule", path=".github/workflows/batch-check.yml",
+                    head_branch="main", repository={"full_name": "test/repo"}, head_repository={"full_name": "test/repo"})))
+                ids = [run * 100 + k for k in range(10)]
+                (root / f"list.{run}").write_text(json.dumps(dict(total_count=10, artifacts=[
+                    dict(id=a, name=f"bv-{a % 100}", expired=False, workflow_run={"id": run}) for a in ids])))
+                for a in ids:
+                    with ZipFile(root / f"{a}.zip", "w") as archive:
+                        archive.writestr("verdicts.jsonl", json.dumps(dict(pr=a, head=head, t=when, verdict="accepted",
+                                                                           reason="")) + "\n")
+                    url = f"https://github.com/test/repo/actions/runs/{run}"
+                    rows.append(f"b{a}-{head[:12]}\t{head}\t3\t{url}#pr-{a}-{head[:12]}\t{stamp}\tsuccess\tbatch #{a}\tbatch\n")
+                    refs += [f"{head}\trefs/pull/{a}/head\n", f"{merge}\trefs/pull/{a}/merge\n"]
+            (root / "refs").write_text("".join(refs))
+            (root / "queue.tsv").write_text("")
+            (root / "restored-queue.tsv").write_text("".join(rows))
+            (root / "base/.github/merger-batch-recovery").write_text(f"42 {start + 600}\n43 {start + 600}\n")
+            env = {**os.environ, "ROOT": str(root), "START": str(start), "FLOOR": str(start - 10800), "REPO": "test/repo",
+                   "PATH": str(root / "bin") + ":" + os.environ["PATH"]}
+            out = subprocess.check_output(["bash", str(src / "tools/batch_verdicts.sh")], env=env, text=True)
+            self.assertEqual(sorted(out.splitlines(keepends=True)), sorted(rows))
+            self.assertEqual((root / "api-calls").read_text().count("/zip"), 20)
+            # Spent: a pass whose time is gone starts no read.
+            sys.path.insert(0, str(root / "base/tools"))
+            import batch_handover
+            directory = root / "batchv/historical/44"
+            spent = list(batch_handover.fetch_historical_sources(
+                root, "test/repo", [(directory, "u", {}, set(), start + 600)], time.monotonic() + 1))
+            self.assertEqual(spent, [])
+            self.assertFalse(directory.exists())
 
 
 if __name__ == "__main__":

@@ -1,14 +1,7 @@
 import OMAStatements.S_mo_487846
 
-namespace OMA.P_mo_487846
-
-open OMA.S_mo_487846
-
-theorem main :
-    ∀ m n k : ℕ, k ≤ m →
-      ((success m n k).card : ℚ) / (choices m n k).card ≤
-        (m.descFactorial n * ((m - n).choose (k - 1)) ^ n : ℕ) /
-          ((m.choose k : ℚ) ^ n) := by
+open OMA.S_mo_487846 in
+theorem OMA.solution : type_of% @OMA.S_mo_487846.main := by
   classical
   intro m n k _
   let unused (e : Fin n ↪ Fin m) := (Finset.univ.map e)ᶜ
@@ -55,7 +48,3 @@ theorem main :
   push_cast
   apply div_le_div_of_nonneg_right _ (by positivity)
   exact_mod_cast H
-
-end OMA.P_mo_487846
-
-theorem OMA.solution : type_of% @OMA.S_mo_487846.main := OMA.P_mo_487846.main

@@ -48,13 +48,10 @@ noncomputable def P : Packing 21 UnitCircle (Square 9.359) where
     intro i
     rintro y ⟨p, hp, rfl⟩
     have hp' := mem_unit hp
-    obtain ⟨h1, h2, h3, h4⟩ := hbd i
-    have r1 : (100000 : ℝ) ≤ cx i := by exact_mod_cast h1
-    have r2 : (cx i : ℝ) ≤ 835900 := by exact_mod_cast h2
-    have r3 : (100000 : ℝ) ≤ cy i := by exact_mod_cast h3
-    have r4 : (cy i : ℝ) ≤ 835900 := by exact_mod_cast h4
-    have b0 : -1 < p 0 ∧ p 0 < 1 := ⟨by nlinarith [sq_nonneg (p 1)], by nlinarith [sq_nonneg (p 1)]⟩
-    have b1 : -1 < p 1 ∧ p 1 < 1 := ⟨by nlinarith [sq_nonneg (p 0)], by nlinarith [sq_nonneg (p 0)]⟩
+    obtain ⟨r1, r2, r3, r4⟩ : (100000 : ℝ) ≤ cx i ∧ (cx i : ℝ) ≤ 835900 ∧ (100000 : ℝ) ≤ cy i ∧ (cy i : ℝ) ≤ 835900 := by
+      exact_mod_cast hbd i
+    have b0 : -1 < p 0 ∧ p 0 < 1 := by constructor <;> nlinarith [sq_nonneg (p 1)]
+    have b1 : -1 < p 1 ∧ p 1 < 1 := by constructor <;> nlinarith [sq_nonneg (p 0)]
     simp only [Square, Set.mem_ofPred_eq, IsometryEquiv.addRight_apply, PiLp.add_apply, c]
     refine ⟨?_, ?_, ?_, ?_⟩ <;> norm_num <;> linarith [b0.1, b0.2, b1.1, b1.2]
 

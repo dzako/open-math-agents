@@ -26,19 +26,8 @@ theorem cat_eq : cat ^ 2 * X + 1 = cat := by
   have := congrArg (map (Nat.castRingHom ℚ)) catalanSeries_sq_mul_X_add_one
   simpa [cat] using this
 
-theorem catalan_subst (u : PowerSeries ℚ) (hu : constantCoeff u = 0) :
-    (catalanSeries.map (Nat.castRingHom ℚ)).subst u ^ 2 * u + 1 =
-      (catalanSeries.map (Nat.castRingHom ℚ)).subst u := by
-  have ha := HasSubst.of_constantCoeff_zero' hu
-  have hc := congrArg (substAlgHom ha) cat_eq
-  rw [map_add, map_mul, map_pow, map_one, substAlgHom_X, coe_substAlgHom] at hc
-  exact hc
-
-theorem nC' (n : ℕ) [n.AtLeastTwo] : (OfNat.ofNat n : PowerSeries ℚ) = C (OfNat.ofNat n : ℚ) :=
-  (map_ofNat C n).symm
-
 theorem h4 : (4 : PowerSeries ℚ) * C (1 / 4) = 1 := by
-  rw [nC', ← map_mul]; norm_num
+  rw [nC, ← map_mul]; norm_num
 
 theorem sqrt_exists (u : PowerSeries ℚ) (hu : constantCoeff u = 0) :
     ∃ S : PowerSeries ℚ, S ^ 2 = 1 - 4 * u ∧ constantCoeff S = 1 := by
@@ -129,7 +118,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a166697.main := by
   refine ⟨Pa166697.exists_gf, fun S0 A h n hn => ?_⟩
   have e := congrArg (coeff n) (Pa166697.ode S0 A h)
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-  simp only [show k + 5 - 1 = k + 4 by omega, show k + 5 - 2 = k + 3 by omega, show k + 5 - 3 = k + 2 by omega, show k + 5 - 4 = k + 1 by omega, show k + 5 - 5 = k by omega]
+  simp only [Nat.reduceSubDiff]
   simp only [Pa166697.nC, sub_mul, add_mul, neg_mul, pow_succ, pow_zero, one_mul, mul_assoc, map_add,
     map_sub, map_neg, coeff_C_mul, Pa166697.cXd, coeff_succ_X_mul, coeff_derivative, coeff_X,
     coeff_one] at e

@@ -85,8 +85,9 @@ class GroupCommitsTest(unittest.TestCase):
         config = (writer / ".git/config").read_bytes()
         # Run the production leader and its result publication, with only the
         # remote and the spool redirected to this private fixture.
-        functions = (ROOT / "tools/git_merge.sh").read_text().split("try_group_build() {", 1)[1]
-        functions = "try_group_build() {" + functions.split("\nfor ROUND in ", 1)[0]
+        source = (ROOT / "tools/git_merge.sh").read_text()
+        ref_retry = source[source.index("REFS_FAIL="):source.index("\nmerge_alone()")]
+        functions = ref_retry + source[source.index("\ntry_group_build()"):source.index("\nfor (( ROUND=")]
         functions = functions.replace("/tmp/oma-last-group-push", '"$GITHUB_WORKSPACE/last-group-push"')
         work = root / "work_1"
         work.mkdir()
@@ -199,7 +200,9 @@ lead
                     (root / "merger_out.txt").touch()
                     hook = remote / "hooks/pre-receive"
                     hook.write_text("#!/bin/sh\nrm -f hooks/pre-receive\n"
-                                    "echo 'remote detail that stays private' >&2\nexit 1\n")
+                                    "echo 'remote detail that stays private' >&2\n"
+                                    # an object id with 403 in it is not an HTTP 403 (this made the test flaky)
+                                    "echo 'see object 4030c0ffee' >&2\nexit 1\n")
                     hook.chmod(0o755)
                 # These are independent pushes to a local fixture repository.
                 env = dict(os.environ, GITHUB_WORKSPACE=str(root), Q=str(spool), OMA_PUSH_GAP="0")

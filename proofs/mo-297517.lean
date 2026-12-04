@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_297517
-import Mathlib
 
 open OMA.S_mo_297517
 
@@ -17,8 +16,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_297517.main := by
   refine ⟨g,K,LipschitzWith.of_dist_le_mul ?_,?_⟩
   · intro x y
     by_cases h : dist x y < δ
-    · have eq : B y = B x := Subtype.ext (IsUltrametricDist.ball_eq_of_mem h)
-      have he : g y = g x := congrArg (fun b => f (center b)) eq
+    · have he : g y = g x := congrArg (fun b => f (center b))
+        (Subtype.ext (IsUltrametricDist.ball_eq_of_mem h))
       rw [he,dist_self]
       positivity
     · calc
@@ -27,4 +26,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_297517.main := by
         _ = (K : ℝ) * δ := (div_mul_cancel₀ _ hδ.ne').symm
         _ ≤ (K : ℝ) * dist x y := mul_le_mul_of_nonneg_left (le_of_not_gt h) K.property
   · intro x
-    exact hu (Metric.mem_ball.mp (show center (B x) ∈ Metric.ball x δ from (B x).property.choose_spec))
+    exact hu (Metric.mem_ball.mp (B x).property.choose_spec)

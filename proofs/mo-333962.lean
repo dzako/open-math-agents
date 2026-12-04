@@ -20,16 +20,18 @@ lemma hind (n : ℕ) (W : Finset (Fin n) → Bool) :
   refine Finset.sum_congr rfl (fun T _ => ?_)
   rw [Finset.prod_neg]
   congr 1
+  have flip (p : Prop) [Decidable p] : (if p then (0:ℝ) else 1) =
+      if ¬ p then 1 else 0 := by split_ifs <;> rfl
   have l : ∏ i ∈ T, (if (∃ A, W A = true ∧ i ∈ A) then (0:ℝ) else 1) =
       if ∀ i ∈ T, ¬ ∃ A, W A = true ∧ i ∈ A then 1 else 0 := by
-    rw [show (if ∀ i ∈ T, ¬ ∃ A, W A = true ∧ i ∈ A then (1:ℝ) else 0) = ∏ i ∈ T, (if ¬ ∃ A, W A = true ∧ i ∈ A then (1:ℝ) else 0) by rw [Finset.prod_boole]; congr]
-    refine Finset.prod_congr rfl (fun i _ => ?_)
-    by_cases h : ∃ A, W A = true ∧ i ∈ A <;> simp [h]
+    simp_rw [flip]
+    rw [Finset.prod_boole]
+    congr
   have r : ∏ A : Finset (Fin n), (if W A = true ∧ (A ∩ T).Nonempty then (0:ℝ) else 1) =
       if ∀ A ∈ (Finset.univ : Finset (Finset (Fin n))), ¬ (W A = true ∧ (A ∩ T).Nonempty) then 1 else 0 := by
-    rw [show (if ∀ A ∈ (Finset.univ : Finset (Finset (Fin n))), ¬ (W A = true ∧ (A ∩ T).Nonempty) then (1:ℝ) else 0) = ∏ A : Finset (Fin n), (if ¬ (W A = true ∧ (A ∩ T).Nonempty) then (1:ℝ) else 0) by rw [Finset.prod_boole]; congr]
-    refine Finset.prod_congr rfl (fun A _ => ?_)
-    by_cases h : W A = true ∧ (A ∩ T).Nonempty <;> simp [h]
+    simp_rw [flip]
+    rw [Finset.prod_boole]
+    congr
   rw [l, r]
   refine if_congr ?_ rfl rfl
   constructor

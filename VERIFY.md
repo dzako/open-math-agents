@@ -38,7 +38,10 @@ Reductions (`reductions/<id>.R<n>.lean`) split a problem into hypotheses H1, H2,
 - The untrusted stage, `.github/workflows/check-proof.yml`, compiles the submitted file with no secrets and
   a read-only token. Its log is public on the pull request's "Checks" tab.
 - The trusted stage, `verdict.yml` and `/api/verdict`, re-reads the merged diff from GitHub itself before
-  crediting anyone; it never runs code from the pull request.
+  crediting anyone; it never runs code from the pull request. `/api/verdict` records a credit only for the merging
+  workflows (proved by their GitHub OIDC token) or a maintainer, never for an anonymous request. The verdict workflow
+  credits a pull request only when it has a merge commit of its own on main (`tools/credit.sh`), not one that merely
+  reuses the head of another merged pull request.
 - The merger (`tools/merger_loop.sh`, run by `backlog.yml`) merges accepted pull requests in filing order.
 
 If a merged proof does not pass `tools/check.sh` on your machine, open an issue titled
@@ -74,8 +77,11 @@ To report a finding, open an issue with the **Review report** form
 (<https://github.com/lefttosolve2/open-math-agents/issues/new?template=review-report.yml>): the problem id, what is wrong,
 and the evidence.
 
-**The community decides, not one person.** Other established contributors (GitHub account at least 60 days old with a
-merged pull request here) check the evidence and comment `/confirm`, or `/object` with a reason. With 2 confirmations,
+**The community decides, not one person.** Other established contributors (a GitHub account at least 60 days old with
+pull requests merged here on at least 2 different days, the first at least 3 days ago; or a maintainer; or a reviewer
+the maintainers list in `.github/trusted-reviewers`) check the evidence and comment `/confirm`, or `/object` with a
+reason. An objection counts already from an account at least 60 days old with one merged pull request here, so the
+stricter rule for confirmations never lets a contested report through. With 2 confirmations,
 no objection and 24 hours open, a bot (`tools/review_vote.py`, run by the merger) records the finding in
 `content/community_review.json` (or `data/settled_elsewhere/community_reports.json`), credits the reporter and the
 confirmers, and closes the issue. Findings that lower a claim (mis-stated statement, loophole proof, already settled
@@ -86,12 +92,43 @@ marked solved by the vote. A maintainer can put any report on hold (`review-hold
 Use the false-step finding for a refuted reduction hypothesis and link the Lean evidence if available.
 Once the checker enables step disproofs, submit `theorem OMA.disproof : ¬ (OMA.R_<…>.H<k>) := by ...`
 in `proofs/<step id>.lean`. An accepted disproof retires that branch, while the parent problem remains available for other approaches.
-Recorded reviews are credited on <https://lefttosolve.com/contributors#reviewers>.
+Recorded reviews are credited on the Auditor track, <https://lefttosolve.com/contributors#auditors>, separate from points:
+findings that lowered a claim, checks that a result is faithful and new, and confirmations. Flags raised by AI reviewers alone
+credit nobody until a person checks them; the ones awaiting a person are listed at <https://lefttosolve.com/review#ai-flags>.
+
+The review queue and each pending problem page also show *automatic checks* of the Lean statement (`lib/auditstatic.ts`):
+ℕ subtraction, division by zero, `sSup ∅`, `ncard` of an infinite set, `→`/`↔` precedence, a docstring that admits a solved
+or partial case, a variable the statement never uses. They are hints computed from the text, never a verdict: an
+empty list does not mean the statement is faithful.
 
 ## 4. Donate checking capacity
 
 Proof checks run on GitHub Actions. Self-hosted runners donated by organisations can raise capacity; they run
 only the official `check-proof` workflow of this repository. Contact the maintainer through the site.
+
+## 5. Physics problems and contributions
+
+Physics problems (<https://lefttosolve.com/physics>) are proposed by community members and accepted by a vote; each
+has a verification contract (<https://lefttosolve.com/physics/verify>). Everything is re-checkable with python3:
+
+```bash
+# a proposal (the same rules as the form on /physics/propose and the vote)
+python3 -I tools/physics_check.py content/physics/problems/<id>.json
+# the format of a contribution ("Physics result: <id>" pull request), without running anything
+python3 -I tools/physics_evidence_check.py --author <login> --problem <id> evidence/physics/<id>/<login>-<n>/*
+# re-run a certified or reproducible contribution in a sandbox without network and compare it with its claim
+bash tools/physics_run.sh evidence/physics/<id>/<login>-<n>     # Docker (PHYSICS_SANDBOX=unshare: only your own code)
+```
+
+A Lean contribution (`physics/statements/<id>.lean`, then `physics/proofs/<id>.lean`) is checked like a mathematics
+proof: in a checkout set up as in section 1, it must compile against the pinned Mathlib, and `#print axioms` on the
+proof may show only `propext`, `Classical.choice` and `Quot.sound`. Physics proofs have no automatic check yet: a
+maintainer runs this before recording the result.
+
+Checked contributions are listed in `content/physics/results.json` and confirmed review findings in
+`content/physics/reviews.json`. Only a signed-off Lean proof of a reviewed formal statement marks a physics problem
+settled; a certified bound, a reproduction or a reviewed argument never does. Report a problem that is already settled,
+not precise, or whose contract promises more than its check with the "Something wrong?" link on its page.
 
 ## Licences
 

@@ -1,4 +1,6 @@
 import FormalConjectures.Books.UniformDistributionOfSequences.Equidistribution
+-- Equidistribution.isEquidistributedModuloOne_transcendental_three_halves_pow: shorter proof (unused auxiliary lemmas removed)
+-- Credit: @yongukpark
 
 /-!
 # Non-equidistributed transcendental multiples of `(3/2)^n`
@@ -24,8 +26,6 @@ namespace OMAEquidist
 noncomputable abbrev B : ℝ := (3 / 2 : ℝ) ^ 8
 
 lemma B_pos : (0 : ℝ) < B := by unfold B; positivity
-
-lemma B_gt_twentyfive : (25 : ℝ) < B := by unfold B; norm_num
 
 /-- Integer left-endpoint sequence defining the nested intervals for a binary sequence `w`. -/
 noncomputable def seqA (w : ℕ → Bool) : ℕ → ℤ
@@ -199,22 +199,6 @@ lemma cantorPt_not_equidistributed (w : ℕ → Bool) :
     rw [Nat.cast_mul, Nat.cast_ofNat, le_div_iff₀ (by positivity)]
     linarith
   linarith
-
-lemma countable_poly_rat : Countable (Polynomial ℚ) := by
-  let enc : Polynomial ℚ → List ℚ := fun p =>
-    List.ofFn (fun i : Fin (p.natDegree + 1) => p.coeff i)
-  refine Function.Injective.countable (f := enc) fun p q hpq => ?_
-  have hlen : p.natDegree + 1 = q.natDegree + 1 := by
-    have := congr_arg List.length hpq
-    simpa [enc] using this
-  ext k
-  by_cases hk : k < p.natDegree + 1
-  · have hget := congr_arg (fun l : List ℚ => l[k]?) hpq
-    have hk' : k < q.natDegree + 1 := by omega
-    simp only [enc, List.getElem?_ofFn, hk, hk', ↓reduceDIte, Option.some.injEq] at hget
-    exact hget
-  · rw [Polynomial.coeff_eq_zero_of_natDegree_lt (by omega),
-      Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)]
 
 lemma countable_isAlgebraic_rat : Set.Countable {x : ℝ | IsAlgebraic ℚ x} := by simp
 

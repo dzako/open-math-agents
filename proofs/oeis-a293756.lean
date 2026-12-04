@@ -1,212 +1,209 @@
 import OMAStatements.S_oeis_a293756
+import Mathlib
 
-namespace OMA.A293756Proof
+/-!
+OEIS A293756, assuming the prime k-tuples statement as given.
+
+`k = 1` works for `n = 0` and `k = 2` for `n = 1`. Given an even good `k₀ > 0`, apply the hypothesis
+to the forms `x` and `(k₀ / d) x + d` for the divisors `d` of `k₀`. At `x = 1` their product is the
+product of the primes `d + k₀ / d`, so a prime `p` not of this shape is harmless. A prime
+`p = d₀ + k₀ / d₀` is odd and does not divide `k₀`; choose `x` with `k₀ x ≡ -u (mod p)` for a
+non-square `u`: then `p ∤ x`, and `p ∣ (k₀ / d) x + d` would give `u ≡ d ^ 2`. So there is a prime
+`q > k₀` with all `(k₀ / d) q + d` prime, and `k₀ q` is good (its divisors are the `d` and the
+`d q`), even, and has one more prime factor.
+-/
+
+namespace OMA.A293756
 
 open OMA.S_oeis_a293756
 
-/-- Coefficients of the linear forms used in the induction step. Index `j ≤ k` gives the form
-`(k/j) m + j`, index `k + 1 + e` gives `e m + k/e` (for divisors `j`, `e` of `k`), every other
-index gives the form `m`. -/
-def cf (k j : ℕ) : ℤ :=
-  if j ≤ k then (if 0 < j ∧ j ∣ k then ((k / j : ℕ) : ℤ) else 1)
-  else if j ≤ 2 * k + 1 then
-    (if 0 < j - (k + 1) ∧ (j - (k + 1)) ∣ k then ((j - (k + 1) : ℕ) : ℤ) else 1)
-  else 1
-
-def bf (k j : ℕ) : ℤ :=
-  if j ≤ k then (if 0 < j ∧ j ∣ k then (j : ℤ) else 0)
-  else if j ≤ 2 * k + 1 then
-    (if 0 < j - (k + 1) ∧ (j - (k + 1)) ∣ k then ((k / (j - (k + 1)) : ℕ) : ℤ) else 0)
-  else 0
-
-theorem forms (k j : ℕ) :
-    (cf k j = 1 ∧ bf k j = 0) ∨
-    (∃ d, 0 < d ∧ d ∣ k ∧ cf k j = ((k / d : ℕ) : ℤ) ∧ bf k j = (d : ℤ)) ∨
-    (∃ d, 0 < d ∧ d ∣ k ∧ cf k j = (d : ℤ) ∧ bf k j = ((k / d : ℕ) : ℤ)) := by
-  unfold cf bf
-  split_ifs with h1 h2 h3 h4
-  · exact Or.inr (Or.inl ⟨j, h2.1, h2.2, rfl, rfl⟩)
-  · exact Or.inl ⟨rfl, rfl⟩
-  · exact Or.inr (Or.inr ⟨_, h4.1, h4.2, rfl, rfl⟩)
-  · exact Or.inl ⟨rfl, rfl⟩
-  · exact Or.inl ⟨rfl, rfl⟩
-
-theorem cf_pos (k j : ℕ) (hk : 0 < k) : 1 ≤ cf k j := by
-  rcases forms k j with ⟨h, _⟩ | ⟨d, hd, hdk, h, _⟩ | ⟨d, hd, hdk, h, _⟩ <;> rw [h]
-  · have : 1 ≤ k / d := (Nat.one_le_div_iff hd).mpr (Nat.le_of_dvd hk hdk)
-    exact_mod_cast this
-  · exact_mod_cast hd
-
-/-- Admissibility: for every prime there is a residue avoiding all forms. -/
-theorem admissible (k : ℕ) (hk : 0 < k) (hsq : Squarefree k) (h2 : 2 ∣ k) (q : ℕ)
-    (hq : q.Prime) :
-    ∃ m : ℤ, ¬ (q : ℤ) ∣ ∏ i : Fin (2 * k + 3), (cf k i * m + bf k i) := by
-  have hqi : Prime (q : ℤ) := Nat.prime_iff_prime_int.mp hq
-  suffices H : ∃ m : ℤ, ¬ (q : ℤ) ∣ m ∧
-      (∀ d, 0 < d → d ∣ k → ¬ (q : ℤ) ∣ ((k / d : ℕ) : ℤ) * m + d) ∧
-      (∀ d, 0 < d → d ∣ k → ¬ (q : ℤ) ∣ (d : ℤ) * m + ((k / d : ℕ) : ℤ)) by
-    obtain ⟨m, h0, h1, h2⟩ := H
-    refine ⟨m, fun hdvd => ?_⟩
-    obtain ⟨i, _, hi⟩ := (Prime.dvd_finsetProd_iff hqi _).mp hdvd
-    rcases forms k i with ⟨hc, hb⟩ | ⟨d, hd, hdk, hc, hb⟩ | ⟨d, hd, hdk, hc, hb⟩
-    · rw [hc, hb] at hi; exact h0 (by simpa using hi)
-    · rw [hc, hb] at hi; exact h1 d hd hdk hi
-    · rw [hc, hb] at hi; exact h2 d hd hdk hi
-  by_cases hqk : q ∣ k
-  · refine ⟨1, ?_, ?_, ?_⟩
-    · intro h
-      have := Int.eq_one_of_dvd_one (by positivity) h
-      have := hq.one_lt; omega
-    · intro d hd hdk h
-      have e : ((k / d + d : ℕ) : ℤ) = ((k / d : ℕ) : ℤ) * 1 + d := by push_cast; ring
-      have hsum : q ∣ k / d + d := Int.natCast_dvd_natCast.mp (e ▸ h)
-      have hkd : d * (k / d) = k := Nat.mul_div_cancel' hdk
-      have hqd : q ∣ d * (k / d) := by rw [hkd]; exact hqk
-      rcases (Nat.Prime.dvd_mul hq).mp hqd with h1 | h1
-      · have h3 : q ∣ k / d := (Nat.dvd_add_left h1).mp hsum
-        have : q * q ∣ k := hkd ▸ Nat.mul_dvd_mul h1 h3
-        exact hq.one_lt.ne' (Nat.isUnit_iff.mp (hsq q this))
-      · have h3 : q ∣ d := (Nat.dvd_add_right h1).mp hsum
-        have : q * q ∣ k := hkd ▸ Nat.mul_dvd_mul h3 h1
-        exact hq.one_lt.ne' (Nat.isUnit_iff.mp (hsq q this))
-    · intro d hd hdk h
-      have e : ((k / d + d : ℕ) : ℤ) = (d : ℤ) * 1 + ((k / d : ℕ) : ℤ) := by push_cast; ring
-      have hsum : q ∣ k / d + d := Int.natCast_dvd_natCast.mp (e ▸ h)
-      have hkd : d * (k / d) = k := Nat.mul_div_cancel' hdk
-      have hqd : q ∣ d * (k / d) := by rw [hkd]; exact hqk
-      rcases (Nat.Prime.dvd_mul hq).mp hqd with h1 | h1
-      · have h3 : q ∣ k / d := (Nat.dvd_add_left h1).mp hsum
-        have : q * q ∣ k := hkd ▸ Nat.mul_dvd_mul h1 h3
-        exact hq.one_lt.ne' (Nat.isUnit_iff.mp (hsq q this))
-      · have h3 : q ∣ d := (Nat.dvd_add_right h1).mp hsum
-        have : q * q ∣ k := hkd ▸ Nat.mul_dvd_mul h3 h1
-        exact hq.one_lt.ne' (Nat.isUnit_iff.mp (hsq q this))
-  · haveI := Fact.mk hq
-    have hq2 : q ≠ 2 := by rintro rfl; exact hqk h2
-    have hchar : ringChar (ZMod q) ≠ 2 := by rw [ZMod.ringChar_zmod_n]; exact hq2
-    obtain ⟨r, hr⟩ := FiniteField.exists_nonsquare hchar
-    have hk0 : (k : ZMod q) ≠ 0 := by
-      rwa [Ne, ZMod.natCast_eq_zero_iff]
-    have hr0 : r ≠ 0 := by rintro rfl; exact hr ⟨0, by ring⟩
-    set m0 : ZMod q := -r / (k : ZMod q) with hm0
-    have hkm : (k : ZMod q) * m0 = -r := by rw [hm0]; field_simp
-    refine ⟨(m0.val : ℤ), ?_, ?_, ?_⟩
-    · rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
-      rw [Int.cast_natCast, ZMod.natCast_zmod_val]
-      intro h; rw [h, mul_zero] at hkm; exact hr0 (neg_eq_zero.mp hkm.symm)
-    · intro d hd hdk h
-      rw [← ZMod.intCast_zmod_eq_zero_iff_dvd] at h
-      simp only [Int.cast_add, Int.cast_mul, Int.cast_natCast] at h
-      rw [ZMod.natCast_zmod_val] at h
-      have hkd : ((k / d : ℕ) : ZMod q) * (d : ZMod q) = (k : ZMod q) := by
-        rw [← Nat.cast_mul, Nat.div_mul_cancel hdk]
-      have : (k : ZMod q) * m0 + (d : ZMod q) ^ 2 = 0 := by
-        rw [← hkd]; linear_combination (d : ZMod q) * h
-      rw [hkm] at this
-      exact hr ⟨(d : ZMod q), by linear_combination -this⟩
-    · intro d hd hdk h
-      rw [← ZMod.intCast_zmod_eq_zero_iff_dvd] at h
-      simp only [Int.cast_add, Int.cast_mul, Int.cast_natCast] at h
-      rw [ZMod.natCast_zmod_val] at h
-      have hkd : (d : ZMod q) * ((k / d : ℕ) : ZMod q) = (k : ZMod q) := by
-        rw [← Nat.cast_mul, Nat.mul_div_cancel' hdk]
-      have : (k : ZMod q) * m0 + ((k / d : ℕ) : ZMod q) ^ 2 = 0 := by
-        rw [← hkd]; linear_combination ((k / d : ℕ) : ZMod q) * h
-      rw [hkm] at this
-      exact hr ⟨((k / d : ℕ) : ZMod q), by linear_combination -this⟩
-
-theorem good_two : Good 2 := by
+lemma step (hK : KTuple) (k₀ : ℕ) (hk0 : 0 < k₀) (heven : Even k₀) (hgood : Good k₀) :
+    ∃ q : ℕ, q.Prime ∧ k₀ < q ∧ ∀ d ∈ k₀.divisors, (k₀ / d * q + d).Prime := by
+  obtain ⟨l, hl⟩ : ∃ l : List ℕ, l = k₀.divisors.toList := ⟨_, rfl⟩
+  have hl' : ∀ x, x ∈ l ↔ x ∈ k₀.divisors := by
+    intro x
+    rw [hl]
+    exact Finset.mem_toList
+  have hmem : ∀ j : Fin l.length, l.get j ∈ k₀.divisors :=
+    fun j => (hl' _).1 (List.get_mem l j)
+  obtain ⟨c, hc0, hcs⟩ : ∃ c : Fin (l.length + 1) → ℤ, c 0 = 1 ∧
+      ∀ j : Fin l.length, c j.succ = ((k₀ / l.get j : ℕ) : ℤ) :=
+    ⟨Fin.cons 1 (fun j => ((k₀ / l.get j : ℕ) : ℤ)), by simp, fun j => by simp⟩
+  obtain ⟨b, hb0, hbs⟩ : ∃ b : Fin (l.length + 1) → ℤ, b 0 = 0 ∧
+      ∀ j : Fin l.length, b j.succ = ((l.get j : ℕ) : ℤ) :=
+    ⟨Fin.cons 0 (fun j => ((l.get j : ℕ) : ℤ)), by simp, fun j => by simp⟩
+  have hc1 : ∀ i, 1 ≤ c i := by
+    intro i
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rw [hc0]
+    · rw [hcs]
+      have hd := Nat.dvd_of_mem_divisors (hmem j)
+      have hdpos : 0 < l.get j := Nat.pos_of_dvd_of_pos hd hk0
+      have h1 : 1 ≤ k₀ / l.get j := Nat.div_pos (Nat.le_of_dvd hk0 hd) hdpos
+      exact_mod_cast h1
+  have hloc : ∀ p : ℕ, p.Prime → ∃ m : ℤ, ¬ (p : ℤ) ∣ ∏ i, (c i * m + b i) := by
+    intro p hp
+    have hpi : Prime (p : ℤ) := Nat.prime_iff_prime_int.1 hp
+    by_cases hform : ∃ d ∈ k₀.divisors, p = d + k₀ / d
+    · obtain ⟨d₀, hd₀, hpd⟩ := hform
+      obtain ⟨f, hf⟩ := Nat.dvd_of_mem_divisors hd₀
+      have hd₀pos : 0 < d₀ := by
+        rcases Nat.eq_zero_or_pos d₀ with h0 | h0
+        · rw [h0, zero_mul] at hf
+          omega
+        · exact h0
+      have hfpos : 0 < f := by
+        rcases Nat.eq_zero_or_pos f with h0 | h0
+        · rw [h0, mul_zero] at hf
+          omega
+        · exact h0
+      have hdiv : k₀ / d₀ = f := by
+        rw [hf]
+        exact Nat.mul_div_cancel_left f hd₀pos
+      rw [hdiv] at hpd
+      have hp2 : p ≠ 2 := by
+        intro h2
+        have h11 : d₀ = 1 ∧ f = 1 := by omega
+        rw [h11.1, h11.2] at hf
+        rw [hf] at heven
+        exact absurd heven (by decide)
+      have hpk : ¬ p ∣ k₀ := by
+        intro h
+        rw [hf] at h
+        rcases (Nat.Prime.dvd_mul hp).1 h with h1 | h1
+        · have h2 := Nat.le_of_dvd hd₀pos h1
+          omega
+        · have h2 := Nat.le_of_dvd hfpos h1
+          omega
+      have hfact : Fact p.Prime := ⟨hp⟩
+      obtain ⟨u, hu⟩ := FiniteField.exists_nonsquare (F := ZMod p)
+        (by rw [ZMod.ringChar_zmod_n]; exact hp2)
+      have hk' : ((k₀ : ℕ) : ZMod p) ≠ 0 := by
+        rw [Ne, ZMod.natCast_eq_zero_iff]
+        exact hpk
+      have hinv : ((k₀ : ℕ) : ZMod p) * ((k₀ : ℕ) : ZMod p)⁻¹ = 1 := mul_inv_cancel₀ hk'
+      obtain ⟨m, hm⟩ := ZMod.intCast_surjective (-u * ((k₀ : ℕ) : ZMod p)⁻¹)
+      refine ⟨m, ?_⟩
+      intro hdvd
+      obtain ⟨i, -, hi⟩ := (Prime.dvd_finsetProd_iff hpi _).1 hdvd
+      revert hi
+      refine Fin.cases ?_ (fun j => ?_) i
+      · intro hi
+        rw [hc0, hb0, one_mul, add_zero] at hi
+        have h0 : ((m : ℤ) : ZMod p) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd m p).2 hi
+        apply hu
+        have hu0 : u = 0 := by
+          linear_combination ((k₀ : ℕ) : ZMod p) * hm - ((k₀ : ℕ) : ZMod p) * h0 - u * hinv
+        rw [hu0]
+        exact ⟨0, by simp⟩
+      · intro hi
+        rw [hcs, hbs] at hi
+        have hd := Nat.dvd_of_mem_divisors (hmem j)
+        have heq : (((k₀ / l.get j : ℕ) : ZMod p)) * ((m : ℤ) : ZMod p) +
+            ((l.get j : ℕ) : ZMod p) = 0 := by
+          have h1 := (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).2 hi
+          rw [Int.cast_add, Int.cast_mul, Int.cast_natCast, Int.cast_natCast] at h1
+          exact h1
+        have hkd : ((k₀ / l.get j : ℕ) : ZMod p) * ((l.get j : ℕ) : ZMod p) =
+            ((k₀ : ℕ) : ZMod p) := by
+          rw [← Nat.cast_mul, Nat.div_mul_cancel hd]
+        apply hu
+        refine ⟨((l.get j : ℕ) : ZMod p), ?_⟩
+        linear_combination (-((l.get j : ℕ) : ZMod p)) * heq + ((m : ℤ) : ZMod p) * hkd +
+          ((k₀ : ℕ) : ZMod p) * hm - u * hinv
+    · refine ⟨1, ?_⟩
+      intro hdvd
+      obtain ⟨i, -, hi⟩ := (Prime.dvd_finsetProd_iff hpi _).1 hdvd
+      revert hi
+      refine Fin.cases ?_ (fun j => ?_) i
+      · intro hi
+        rw [hc0, hb0, one_mul, add_zero] at hi
+        exact hp.one_lt.ne' (Nat.dvd_one.1 (by exact_mod_cast hi))
+      · intro hi
+        rw [hcs, hbs, mul_one] at hi
+        have h1 : p ∣ k₀ / l.get j + l.get j := by exact_mod_cast hi
+        have hpr : (l.get j + k₀ / l.get j).Prime := hgood _ (hmem j)
+        rw [add_comm] at hpr
+        have h2 := (Nat.prime_dvd_prime_iff_eq hp hpr).1 h1
+        exact hform ⟨l.get j, hmem j, by omega⟩
+  have hinf := hK (l.length + 1) c b hc1 hloc
+  obtain ⟨q, hq, hqk⟩ := hinf.exists_gt k₀
+  have hqp : q.Prime := by
+    have h0 := (hq 0).2
+    rw [hc0, hb0, one_mul, add_zero, Int.natAbs_natCast] at h0
+    exact h0
+  refine ⟨q, hqp, hqk, ?_⟩
   intro d hd
-  rw [Nat.mem_divisors] at hd
-  have : d ≤ 2 := Nat.le_of_dvd (by norm_num) hd.1
-  rcases (by omega : d = 0 ∨ d = 1 ∨ d = 2) with rfl | rfl | rfl
-  · simp at hd
-  · norm_num
-  · norm_num
+  have hdl : d ∈ l := (hl' d).2 hd
+  obtain ⟨j, rfl⟩ := List.mem_iff_get.1 hdl
+  have h1 := (hq j.succ).2
+  have e : ((k₀ / l.get j : ℕ) : ℤ) * (q : ℤ) + ((l.get j : ℕ) : ℤ) =
+      ((k₀ / l.get j * q + l.get j : ℕ) : ℤ) := by
+    push_cast
+    ring
+  rw [hcs, hbs, e, Int.natAbs_natCast] at h1
+  exact h1
 
-theorem step (hK : KTuple) (k n : ℕ) (hk : 0 < k) (hsq : Squarefree k) (h2 : 2 ∣ k)
-    (hn : k.primeFactors.card = n) (hg : Good k) :
-    ∃ k' : ℕ, 0 < k' ∧ Squarefree k' ∧ 2 ∣ k' ∧ k'.primeFactors.card = n + 1 ∧ Good k' := by
-  have hinf := hK (2 * k + 3) (fun i => cf k i) (fun i => bf k i) (fun i => cf_pos k i hk)
-    (fun q hq => admissible k hk hsq h2 q hq)
-  obtain ⟨p, hpS, hpk⟩ := hinf.exists_gt k
-  have hval : ∀ j, j < 2 * k + 3 → (cf k j * p + bf k j).natAbs.Prime := fun j hj =>
-    (hpS ⟨j, hj⟩).2
-  have hp : p.Prime := by
-    have := hval 0 (by omega)
-    simpa [cf, bf] using this
-  have hpk' : ¬ p ∣ k := fun h => by have := Nat.le_of_dvd hk h; omega
-  have hcop : Nat.Coprime k p := (Nat.coprime_comm.mp ((Nat.Prime.coprime_iff_not_dvd hp).mpr hpk'))
-  refine ⟨k * p, Nat.mul_pos hk hp.pos, ?_, dvd_mul_of_dvd_left h2 p, ?_, ?_⟩
-  · exact Nat.squarefree_mul_iff.mpr ⟨hcop, hsq, hp.squarefree⟩
-  · rw [Nat.primeFactors_mul hk.ne' hp.ne_zero, hp.primeFactors,
-      Finset.card_union_of_disjoint, hn, Finset.card_singleton]
-    rw [Finset.disjoint_singleton_right, Nat.mem_primeFactors]
-    exact fun h => hpk' h.2.1
-  · intro d hd
-    rw [Nat.mem_divisors] at hd
-    obtain ⟨hdvd, -⟩ := hd
-    by_cases hpd : p ∣ d
-    · obtain ⟨e, rfl⟩ := hpd
-      have hek : e ∣ k := by
-        rw [mul_comm k p] at hdvd; exact Nat.dvd_of_mul_dvd_mul_left hp.pos hdvd
-      have he0 : 0 < e := Nat.pos_of_ne_zero (fun h => by subst h; simp at hek; omega)
-      have hdiv : k * p / (p * e) = k / e := by
-        rw [mul_comm p e, Nat.mul_div_mul_right _ _ hp.pos]
-      rw [hdiv]
-      have hj : e + k + 1 < 2 * k + 3 := by have := Nat.le_of_dvd hk hek; omega
-      have := hval (e + k + 1) hj
-      have hc : cf k (e + k + 1) = (e : ℤ) := by
-        unfold cf; rw [if_neg (by omega), if_pos (by have := Nat.le_of_dvd hk hek; omega),
-          show e + k + 1 - (k + 1) = e by omega, if_pos ⟨he0, hek⟩]
-      have hb : bf k (e + k + 1) = ((k / e : ℕ) : ℤ) := by
-        unfold bf; rw [if_neg (by omega), if_pos (by have := Nat.le_of_dvd hk hek; omega),
-          show e + k + 1 - (k + 1) = e by omega, if_pos ⟨he0, hek⟩]
-      rw [hc, hb] at this
-      have e2 : (e : ℤ) * (p : ℤ) + ((k / e : ℕ) : ℤ) = ((p * e + k / e : ℕ) : ℤ) := by
-        push_cast; ring
-      rw [e2, Int.natAbs_natCast] at this
-      exact this
-    · have hdk : d ∣ k :=
-        (Nat.Coprime.dvd_of_dvd_mul_right
-          ((Nat.Prime.coprime_iff_not_dvd hp).mpr hpd).symm hdvd)
-      have hd0 : 0 < d := Nat.pos_of_ne_zero (fun h => by subst h; simp at hdk; omega)
-      have hdiv : k * p / d = k / d * p := (Nat.div_mul_right_comm hdk p).symm
-      rw [hdiv]
-      have hj : d < 2 * k + 3 := by have := Nat.le_of_dvd hk hdk; omega
-      have := hval d hj
-      have hc : cf k d = ((k / d : ℕ) : ℤ) := by
-        unfold cf; rw [if_pos (Nat.le_of_dvd hk hdk), if_pos ⟨hd0, hdk⟩]
-      have hb : bf k d = (d : ℤ) := by
-        unfold bf; rw [if_pos (Nat.le_of_dvd hk hdk), if_pos ⟨hd0, hdk⟩]
-      rw [hc, hb] at this
-      have e2 : ((k / d : ℕ) : ℤ) * (p : ℤ) + (d : ℤ) = ((d + k / d * p : ℕ) : ℤ) := by
-        push_cast; ring
-      rw [e2, Int.natAbs_natCast] at this
-      exact this
+lemma good_mul {k₀ q : ℕ} (hk0 : 0 < k₀) (hq : q.Prime)
+    (hstep : ∀ d ∈ k₀.divisors, (k₀ / d * q + d).Prime) : Good (k₀ * q) := by
+  intro e he
+  have hek : e ∣ k₀ * q := Nat.dvd_of_mem_divisors he
+  by_cases hqe : q ∣ e
+  · obtain ⟨d', rfl⟩ := hqe
+    have hd' : d' ∣ k₀ := by
+      rw [mul_comm k₀ q] at hek
+      exact Nat.dvd_of_mul_dvd_mul_left hq.pos hek
+    have e1 : k₀ * q / (q * d') = k₀ / d' := by
+      rw [mul_comm q d']
+      exact Nat.mul_div_mul_right k₀ d' hq.pos
+    rw [e1]
+    have h := hstep (k₀ / d') (Nat.mem_divisors.2 ⟨Nat.div_dvd_of_dvd hd', hk0.ne'⟩)
+    rw [Nat.div_div_self hd' hk0.ne'] at h
+    rw [mul_comm q d']
+    exact h
+  · have hcop : Nat.Coprime e q := ((Nat.Prime.coprime_iff_not_dvd hq).2 hqe).symm
+    have hek' : e ∣ k₀ := hcop.dvd_of_dvd_mul_right hek
+    have e1 : k₀ * q / e = q * (k₀ / e) := by
+      rw [mul_comm k₀ q]
+      exact Nat.mul_div_assoc q hek'
+    rw [e1]
+    have h := hstep e (Nat.mem_divisors.2 ⟨hek', hk0.ne'⟩)
+    rw [add_comm, mul_comm]
+    exact h
 
-end OMA.A293756Proof
+lemma main_pos (hK : KTuple) (n : ℕ) :
+    ∃ k : ℕ, 0 < k ∧ Even k ∧ k.primeFactors.card = n + 1 ∧ Good k := by
+  induction n with
+  | zero =>
+    refine ⟨2, by norm_num, by decide, by simp [Nat.prime_two.primeFactors], ?_⟩
+    intro d hd
+    have hd2 : d ∣ 2 := Nat.dvd_of_mem_divisors hd
+    have hle : d ≤ 2 := Nat.le_of_dvd (by norm_num) hd2
+    have hpos : 0 < d := Nat.pos_of_dvd_of_pos hd2 (by norm_num)
+    interval_cases d <;> norm_num
+  | succ n ih =>
+    obtain ⟨k₀, hk0, heven, hcard, hgood⟩ := ih
+    obtain ⟨q, hq, hqk, hstep⟩ := step hK k₀ hk0 heven hgood
+    refine ⟨k₀ * q, Nat.mul_pos hk0 hq.pos, heven.mul_right q, ?_, good_mul hk0 hq hstep⟩
+    have hq_not : q ∉ k₀.primeFactors := by
+      intro h
+      have h1 := Nat.le_of_dvd hk0 (Nat.dvd_of_mem_primeFactors h)
+      omega
+    rw [Nat.primeFactors_mul hk0.ne' hq.ne_zero, hq.primeFactors,
+      Finset.card_union_of_disjoint (Finset.disjoint_singleton_right.2 hq_not),
+      Finset.card_singleton, hcard]
 
-open OMA.S_oeis_a293756 OMA.A293756Proof in
+end OMA.A293756
+
+open OMA.S_oeis_a293756 OMA.A293756 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a293756.main := by
   intro hK n
   rcases Nat.eq_zero_or_pos n with rfl | hn
   · refine ⟨1, by simp, ?_⟩
     intro d hd
-    rw [Nat.divisors_one, Finset.mem_singleton] at hd
-    subst hd; norm_num
-  · obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
-    have key : ∀ t : ℕ, ∃ k : ℕ, 0 < k ∧ Squarefree k ∧ 2 ∣ k ∧
-        k.primeFactors.card = t + 1 ∧ Good k := by
-      intro t
-      induction t with
-      | zero =>
-        refine ⟨2, by norm_num, Nat.prime_two.squarefree, dvd_refl 2, ?_, good_two⟩
-        rw [Nat.prime_two.primeFactors, Finset.card_singleton]
-      | succ t ih =>
-        obtain ⟨k, hk, hsq, h2, hn, hg⟩ := ih
-        exact step hK k (t + 1) hk hsq h2 hn hg
-    obtain ⟨k, -, -, -, hk, hg⟩ := key n'
-    exact ⟨k, hk, hg⟩
-
--- The statement statements/oeis-a293756.lean is now merged upstream; this proof was re-checked against it (tools/check.sh: accepted).
+    have hd1 : d = 1 := by simpa using hd
+    subst hd1
+    norm_num
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+    obtain ⟨k, -, -, hcard, hgood⟩ := main_pos hK m
+    exact ⟨k, hcard, hgood⟩

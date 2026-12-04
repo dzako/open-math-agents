@@ -16,11 +16,8 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a383721.main) := by
     unfold area
     norm_num
   have hcont : ContinuousOn (fun x : ℝ => area 1 x) (Set.Icc 3 4) := by
-    have hc : Continuous (fun x : ℝ => 2 * (4 - x) * Real.sqrt (x ^ 2 + 8)) := by fun_prop
-    have he : (fun x : ℝ => area 1 x) = fun x : ℝ => 2 * (4 - x) * Real.sqrt (x ^ 2 + 8) :=
-      funext harea
-    rw [he]
-    exact hc.continuousOn
+    simp only [harea]
+    fun_prop
   have harea3 : area 1 3 = 2 * Real.sqrt 17 := by
     rw [harea]
     norm_num

@@ -1,24 +1,21 @@
 import OMAStatements.S_mo_448797
-import Mathlib
 
-namespace MO448797
 open OMA.S_mo_448797
 
-theorem disproof : ¬ (type_of% @OMA.S_mo_448797.main) := by
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_448797.main) := by
   intro h
-  have hα : (![0, 1, -1, 0] : Fin 4 → ℤ) ∈ positiveRoots := by
-    refine ⟨⟨1, 2, by decide, 1, -1, by norm_num, by norm_num, ?_⟩, ⟨![0, 1, 0, 0], ?_⟩⟩
-    · ext k; fin_cases k <;> simp
-    · ext k; fin_cases k <;> simp [simpleRoot, Fin.sum_univ_four]
-  have hβ : (![1, 0, 1, 0] : Fin 4 → ℤ) ∈ positiveRoots := by
-    refine ⟨⟨0, 2, by decide, 1, 1, by norm_num, by norm_num, ?_⟩, ⟨![1, 1, 1, 1], ?_⟩⟩
-    · ext k; fin_cases k <;> simp
-    · ext k; fin_cases k <;> simp [simpleRoot, Fin.sum_univ_four]
-  have hp : pairing ![0, 1, -1, 0] ![1, 0, 1, 0] < 0 := by
-    simp [pairing, Fin.sum_univ_four]
-  refine (h _ hα _ hβ hp).1 ⟨![1, 0, 1, 1], ?_⟩
-  ext k; fin_cases k <;> simp [simpleRoot, Fin.sum_univ_four]
-
-end MO448797
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_448797.main) := MO448797.disproof
+  let α : Fin 4 → ℤ := ![0, 1, -1, 0]
+  let β : Fin 4 → ℤ := ![1, 0, 1, 0]
+  have hα : α ∈ positiveRoots :=
+    ⟨⟨1, 2, by decide, 1, -1, Or.inl rfl, Or.inr rfl, by
+        funext i; fin_cases i <;> simp +decide [α]⟩,
+     ⟨(![0, 1, 0, 0] : Fin 4 → ℕ), by
+        funext i; fin_cases i <;> simp [α, simpleRoot, Fin.sum_univ_four]⟩⟩
+  have hβ : β ∈ positiveRoots :=
+    ⟨⟨0, 2, by decide, 1, 1, Or.inl rfl, Or.inl rfl, by
+        funext i; fin_cases i <;> simp +decide [β]⟩,
+     ⟨(![1, 1, 1, 1] : Fin 4 → ℕ), by
+        funext i; fin_cases i <;> simp [β, simpleRoot, Fin.sum_univ_four]⟩⟩
+  exact (h α hα β hβ (by dsimp [pairing, α, β]; rw [Fin.sum_univ_four]; decide)).1
+    ⟨(![1, 0, 1, 1] : Fin 4 → ℕ), by
+      funext i; fin_cases i <;> simp [α, β, simpleRoot, Fin.sum_univ_four]⟩

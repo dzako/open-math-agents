@@ -17,9 +17,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a306825.main := by
   have mono : ∀ n : ℕ, 0 ≤ U n ∧ 3 * U n ≤ U (n + 1) := by
     intro n
     induction n with
-    | zero =>
-      show (0 : ℤ) ≤ 0 ∧ (3 : ℤ) * 0 ≤ 1
-      norm_num
+    | zero => exact ⟨le_rfl, by decide⟩
     | succ k ih =>
       obtain ⟨i1, i2⟩ := ih
       have e := Urec k
@@ -27,9 +25,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a306825.main := by
   have pos : ∀ m : ℕ, 1 ≤ U (m + 1) := by
     intro m
     induction m with
-    | zero =>
-      show (1 : ℤ) ≤ 1
-      exact le_refl 1
+    | zero => exact U1.ge
     | succ k ih =>
       obtain ⟨_, h2⟩ := mono (k + 1)
       omega
@@ -38,15 +34,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a306825.main := by
     intro m n
     induction n with
     | zero =>
-      have a1 : U (m + 0 + 1) = U (m + 1) := rfl
-      have a2 : U (m + (0 + 1) + 1) = 4 * U (m + 1) - U m := rfl
-      have a3 : U (0 + 1) = 1 := rfl
-      have a4 : U (0 + 1 + 1) = 4 := rfl
-      have a5 : U 0 = 0 := rfl
-      rw [a1, a2, a3, a4, a5]
-      constructor
-      · ring
-      · ring
+      exact ⟨by show U (m + 1) = U (m + 1) * 1 - U m * 0; ring,
+        by show 4 * U (m + 1) - U m = U (m + 1) * 4 - U m * 1; ring⟩
     | succ k ih =>
       refine ⟨ih.2, ?_⟩
       have e1 : U (m + (k + 1 + 1) + 1) = 4 * U (m + (k + 1) + 1) - U (m + k + 1) := rfl
@@ -72,13 +61,11 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a306825.main := by
           have := hp.two_le
           omega
         obtain ⟨j, rfl⟩ : ∃ j, m = j + 1 := ⟨m - 1, by omega⟩
+        have h1 := pos j
+        obtain ⟨_, h2⟩ := mono (j + 1)
         refine ⟨U (j + 1 + 1) - U (j + 1), U (j + 1 + 1) + U (j + 1), ?_, ?_, ?_⟩
-        · have h1 := pos j
-          obtain ⟨_, h2⟩ := mono (j + 1)
-          omega
-        · have h1 := pos j
-          obtain ⟨_, h2⟩ := mono (j + 1)
-          omega
+        · omega
+        · omega
         · rw [hm, show 2 * (j + 1) + 1 = j + 1 + (j + 1) + 1 by omega, (addf (j + 1) (j + 1)).1]
           ring
     obtain ⟨x', rfl⟩ := Int.eq_ofNat_of_zero_le (show (0 : ℤ) ≤ x by omega)

@@ -1,28 +1,7 @@
 import OMAStatements.S_arxiv_2305_12869
 
-/-!
-Proof of Theorem 3.2 of arXiv:2305.12869 (Bauyrzhan Sartayev).
-
-Every term of the F-manifold identity (20) has exactly one bracket, so it suffices to write four times
-its defect `D = lhs - rhs` as an integer combination of degree-four instances of the transposed
-Poisson identity `2 z[x, y] = [zx, y] + [x, zy]` (multiplied by the remaining variable when there
-is one) and of antisymmetry `[x, y] + [y, x] = 0`. The 26 instances below were found by
-exact linear algebra over the one-bracket multilinear monomials; `abel` checks the combination
-after normalizing products. Then `4 • D = 0` gives `D = 0` because `4 ≠ 0` in `K`.
--/
-namespace OMA.P_arxiv_2305_12869
-
-open OMA.S_arxiv_2305_12869
-
-universe u v
-
-theorem final :
-    ∀ (K : Type u) (A : Type v) [Field K] [CharZero K] [NonUnitalCommRing A] [Module K A]
-      [IsScalarTower K A A] [SMulCommClass K A A] (br : A →ₗ[K] A →ₗ[K] A),
-      (∀ x, br x x = 0) →
-      (∀ x y z, br x (br y z) + br y (br z x) + br z (br x y) = 0) →
-      (∀ x y z, 2 • (z * br x y) = br (z * x) y + br x (z * y)) →
-      FManifoldIdentity (fun x y => br x y) := by
+open OMA.S_arxiv_2305_12869 in
+theorem OMA.solution : type_of% @OMA.S_arxiv_2305_12869.main := by
   intro K A _ _ _ _ _ _ br halt _ htp a1 a2 a3 a4
   have anti : ∀ x y, br x y + br y x = 0 := by
     intro x y
@@ -96,7 +75,3 @@ theorem final :
   rcases smul_eq_zero.mp k2 with h | h
   · norm_num at h
   · exact sub_eq_zero.mp h
-
-end OMA.P_arxiv_2305_12869
-
-theorem OMA.solution : type_of% @OMA.S_arxiv_2305_12869.main := OMA.P_arxiv_2305_12869.final

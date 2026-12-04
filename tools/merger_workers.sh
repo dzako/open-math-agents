@@ -159,6 +159,29 @@ review_disk_fits() {
   free=$(review_disk_free) && (( free >= 3072 + $1 ))
 }
 
+# 29 Nov: two mergers died when the root disk filled (the runner itself crashed writing its
+# diagnostics log, so no successor was requested and merging stopped until a manual dispatch).
+# Below the emergency floor, give back the private copies of idle slots, highest slot first, at
+# most two per minute. A slot that runs a review or a copy keeps its checkout; a released slot is
+# copied again by ready_review_slot once can_prepare_review_slot finds room for it.
+REVIEW_DISK_FLOOR=${REVIEW_DISK_FLOOR:-1536}
+reclaim_review_disk() {
+  local free slot freed=0
+  (( NOW - ${REVIEW_DISK_RECLAIM_AT:-0} >= 60 )) || return 0
+  REVIEW_DISK_RECLAIM_AT=$NOW
+  free=$(review_disk_free) || return 0
+  (( free < REVIEW_DISK_FLOOR )) || return 0
+  for (( slot=${HIGH_SLOT:-$SLOTS}; slot>=1 && freed<2; slot-- )); do
+    [[ -d "$ROOT/base_$slot" ]] || continue
+    if [[ -n ${SPID[$slot]:-} ]] && kill -0 "${SPID[$slot]}" 2>/dev/null; then continue; fi
+    [[ -z ${SYNC_PIDS[$slot]:-} ]] || continue
+    rm -rf -- "$ROOT/base_$slot" "$ROOT/work_$slot"
+    unset 'SYNCED[$slot]' 'SYNCED_AT[$slot]'
+    freed=$((freed + 1))
+  done
+  echo "$(date -u +%H:%M:%S) merger: low disk ($free MiB free), released $freed idle slot checkout(s)" | tee -a "$ROOT/merger_out.txt" >&2
+}
+
 # One reading per dispatch pass, before a slot can take a queue row. Keep
 # the existing reserve for in-flight reviews, credits and the checkpoint.
 review_disk_allows_work() {
@@ -214,21 +237,37 @@ finish_slot_sync() {
   done
 }
 
+# merger-warm-checkouts: "pair <expiry>" lets two warm copies run at once, "triple <expiry>" three (30 Nov: with
+# 54 slots, freed slots refilled about one per 12 s after each group push while two copies at a time refreshed them).
 can_overlap_checkout() {
-  local control="$ROOT/base/.github/merger-warm-checkouts" mode expiry rest
-  (( ${#SYNC_PIDS[@]} == 1 )) && [[ -z $COLD_SYNC && -f "$ROOT/base_$1/.git/HEAD" &&
+  local control="$ROOT/base/.github/merger-warm-checkouts" mode expiry rest limit
+  (( ${#SYNC_PIDS[@]} >= 1 && ${#SYNC_PIDS[@]} < 3 )) && [[ -z $COLD_SYNC && -f "$ROOT/base_$1/.git/HEAD" &&
       -r $control && ${LAST_WARM_CHECK:-} != "$NOW" ]] || return 1
   LAST_WARM_CHECK=$NOW
-  read -r mode expiry rest < "$control" && [[ $mode == pair && -z $rest &&
-      $expiry =~ ^[1-9][0-9]{9}$ ]] && (( NOW < expiry ))
+  read -r mode expiry rest < "$control" && [[ ( $mode == pair || $mode == triple ) && -z $rest &&
+      $expiry =~ ^[1-9][0-9]{9}$ ]] && (( NOW < expiry )) || return 1
+  limit=2; [[ $mode == triple ]] && limit=3
+  (( ${#SYNC_PIDS[@]} < limit ))
+}
+
+# A slot's copy of main is refreshed after 15 minutes. merger-slot-refresh "use <seconds> <expiry>" (900-3600) keeps
+# a copy longer; a tools/ change still refreshes it before its next review (SYNCED != TOOLS_REV).
+slot_refresh_age() {
+  local control="$ROOT/base/.github/merger-slot-refresh" mode age expiry rest
+  SLOT_REFRESH_AGE=900
+  [[ -r $control ]] && read -r mode age expiry rest < "$control" || return 0
+  [[ $mode == use && -z $rest && $age =~ ^[1-9][0-9]{2,3}$ && $expiry =~ ^[1-9][0-9]{9}$ ]] &&
+    (( age >= 900 && age <= 3600 && NOW < expiry )) && SLOT_REFRESH_AGE=$age
+  return 0
 }
 
 ready_review_slot() {
   local slot=$1
   [[ -z ${SYNC_PIDS[$slot]:-} ]] || return 1
   review_disk_allows_work || return 1
+  if [[ ${SLOT_REFRESH_AT:-} != "$NOW" ]]; then SLOT_REFRESH_AT=$NOW; slot_refresh_age; fi
   if [[ -d "$ROOT/base_$slot" && ${SYNCED[$slot]:-} == "$TOOLS_REV" ]] &&
-      (( NOW - ${SYNCED_AT[$slot]:-0} < 900 )); then return 0; fi
+      (( NOW - ${SYNCED_AT[$slot]:-0} < ${SLOT_REFRESH_AGE:-900} )); then return 0; fi
   (( NOW >= ${SYNC_RETRY[$slot]:-0} )) || return 1
   (( ${#SYNC_PIDS[@]} == 0 )) || can_overlap_checkout "$slot" || return 1
   can_prepare_review_slot "$slot" || return 1
@@ -238,4 +277,73 @@ ready_review_slot() {
   SYNC_REVS[$slot]=$TOOLS_REV
   sync_slot "$slot" & SYNC_PIDS[$slot]=$!
   return 1
+}
+
+# A slot's copy must be refreshed when a tools/ file its review reads changes. These files are read only from the
+# merger's own checkout (base/) or by other jobs, never from a slot (30 Nov: each push of merger_priority.txt, the
+# batch checker or the physics tools re-copied all 54 slots, 10-12 minutes of reduced capacity per push). Anything
+# not listed, including a new file, still refreshes every slot. .github/merger-full-tools-refresh (any content) turns
+# this off: the whole tools/ tree decides again.
+REVIEW_TOOLS_EXEMPT="merger_priority.txt merger_batch_dispatch.sh requeue.tsv batch_census.sh batch_check.sh
+  batch_check_yml.py batch_pr.sh batch_routes.py batch_handover.py physics_check.py physics_claim.py physics_evidence_check.py
+  physics_record.py physics_requirements.txt physics_review_vote.py physics_run.sh proposal_check.py proposal_vote.py
+  review_vote.py writeup_check.py ledger_backfill.mjs fleet.sh audit_solved.txt"
+review_tools_rev() {  # $1 a checkout of main: a digest of tools/ without the exempt files
+  local repo=$1 list
+  [[ ! -e "$repo/.github/merger-full-tools-refresh" ]] || return 1
+  list=$(git -C "$repo" ls-tree -r HEAD -- tools 2>/dev/null) && [[ -n $list ]] || return 1
+  awk -v exempt="$REVIEW_TOOLS_EXEMPT" '
+    BEGIN { n = split(exempt, names, /[ \n]+/); for (i = 1; i <= n; i++) if (names[i] != "") skip["tools/" names[i]] = 1 }
+    { path = $0; sub(/^[^\t]*\t/, "", path); if (!(path in skip) && path !~ /(^|\/)__pycache__\//) print }' <<< "$list" |
+    git hash-object --stdin
+}
+
+# Idle slots whose copy is being refreshed or must be refreshed before their next review (an existing checkout of
+# another tools revision), written by the dispatcher each pass for budget().
+resyncing_slots() {
+  local slot n=0 pid
+  for (( slot = 1; slot <= ${HIGH_SLOT:-0}; slot++ )); do
+    pid=${SPID[$slot]:-}
+    if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then continue; fi
+    if [[ -n ${SYNC_PIDS[$slot]:-} ]] || { [[ -f "$ROOT/base_$slot/.git/HEAD" ]] && [[ ${SYNCED[$slot]:-} != "$TOOLS_REV" ]]; }; then
+      n=$(( n + 1 ))
+    fi
+  done
+  printf '%s\n' "$n"
+}
+
+resync_occupancy() {  # $1 the dispatcher's file, $2 now: its count while fresh (a stopped dispatcher counts nothing)
+  local n=0
+  [[ -s $1 ]] && read -r n < "$1" && [[ $n =~ ^[0-9]+$ ]] && (( $2 - $(stat -c %Y "$1" 2>/dev/null || echo 0) <= 60 )) || n=0
+  printf '%s\n' "$n"
+}
+
+# How many review slots the disk holds when slots up to the merger-sparse-slots limit get sparse copies (no proofs/;
+# 30 Nov: a fresh runner with 51 GB free was held to 35 slots by the full-copy estimate, though a sparse slot takes
+# about 1 GB, not 1.4). Each sparse slot is counted at its measured size plus 25% (fetched objects accumulate in a
+# slot between refreshes), each other slot at a full copy; the space existing slots already use is available to
+# them; the 3 GB reserve and room for three refreshing copies stay free. Never above MAX_TRIAL_SLOTS. Prints nothing
+# and fails when sparse copies are off or a size is unreadable (the full-copy estimate applies).
+review_slot_budget() {  # $1 base checkout, $2 MB free now, $3 MB of a full copy
+  local base=$1 free=$2 full=$3 policy="$1/.github/merger-sparse-slots" mode limit expiry rest sparse used=0 avail n=0 cost s
+  [[ -r $policy ]] && read -r mode limit expiry rest < "$policy" || return 1
+  [[ $mode == use && -z $rest && $limit =~ ^[1-9][0-9]?$ && $expiry =~ ^[1-9][0-9]{9}$ ]] &&
+    (( ${EPOCHSECONDS:-$(date -u +%s)} < expiry )) || return 1
+  [[ $free =~ ^[0-9]+$ && $full =~ ^[1-9][0-9]*$ ]] || return 1
+  sparse=$(du -sm --exclude="$base/proofs" "$base" 2>/dev/null | cut -f1) && [[ $sparse =~ ^[1-9][0-9]*$ ]] || return 1
+  (( sparse < full )) || return 1
+  sparse=$(( (sparse + 20) * 5 / 4 ))
+  for s in "${base%/*}"/base_*; do
+    [[ -d $s ]] || continue
+    cost=$(du -sm "$s" 2>/dev/null | cut -f1) && [[ $cost =~ ^[0-9]+$ ]] || return 1
+    used=$(( used + cost ))
+  done
+  avail=$(( free + used - 3072 - 3 * full ))
+  while (( n < ${MAX_TRIAL_SLOTS:-48} )); do
+    cost=$full; (( n + 1 <= limit )) && cost=$sparse
+    (( avail >= cost )) || break
+    avail=$(( avail - cost )); n=$(( n + 1 ))
+  done
+  (( n >= 1 )) || return 1
+  printf '%s\n' "$n"
 }

@@ -76,9 +76,7 @@ private theorem evenTerm (n : ℕ) : 2 ∣ u n := by
       change 2 ∣ |u (k+3) - u (k+2) - u (k+1)|
       have h := dvd_sub (dvd_sub (ih (k+3) (by omega)) (ih (k+2) (by omega)))
         (ih (k+1) (by omega))
-      rcases le_total 0 (u (k+3) - u (k+2) - u (k+1)) with hp | hn
-      · rwa [abs_of_nonneg hp]
-      · simpa [abs_of_nonpos hn] using dvd_neg.mpr h
+      exact (dvd_abs _ _).mpr h
 
 private theorem evenMax (n : ℕ) : (2 : ℤ) ∣ maxUpTo 2 2 4 n := by
   induction n with
@@ -96,8 +94,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a077653.main) := by
   have := le_abs_self C
   have := abs_nonneg C
   have ht : (N : ℤ) + C < (t : ℤ) := by dsimp [t]; push_cast; omega
-  have ht1 : (1 : ℤ) ≤ t := by dsimp [t]; push_cast; omega
-  have hs : (t : ℤ) ≤ (t : ℤ)^2 := by nlinarith [mul_nonneg (by omega : (0:ℤ) ≤ t) (by omega : (0:ℤ) ≤ (t:ℤ)-1)]
+  have hs : (t : ℤ) ≤ (t : ℤ)^2 := Int.le_self_sq _
   let n := ((t : ℤ)^2 - C).toNat
   have hn : (n : ℤ) = (t : ℤ)^2 - C := Int.toNat_of_nonneg (by omega)
   have he := h n (by omega)

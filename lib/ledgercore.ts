@@ -75,8 +75,25 @@ export function upsertEntry(old: LedgerEntry | undefined, e: LedgerEntry): Ledge
   return { ...e, merged_at: old.merged_at < e.merged_at ? old.merged_at : e.merged_at };
 }
 
-/** A solution as the database lists it (oma_solved_list), plus whether it is the first solve of its problem. */
-export type Credit = Solved & { first: boolean };
+/** A solution as the database lists it (oma_solved_list), plus whether it is the first solve of its problem; held: the
+ * points of a step proof kept in escrow (points is then 0, see ESCROW_FROM). */
+export type Credit = Solved & { first: boolean; held?: number };
+
+/**
+ * Step escrow, from ESCROW_FROM (merge time of the step's proof). "Step peeling" farmed points without progress: write a
+ * reduction of a hard target into a trivial H1 and the hard remainder H2, prove H1 for max(1, target / n) points, then
+ * reduce H2 the same way, and so on; the remainder almost never closes. Since then a proof of a step (or a closure of a
+ * step by a sub-reduction) pays its points only once its tree closes: its reduction has every hypothesis proved and, when
+ * the reduction's target is itself a step, that step's reduction is released too, up to a catalogue problem. Until
+ * then the points are held (shown as 0). Releasing at the first level only would not do: a trivial H1 can itself be
+ * reduced into two trivial halves, which close at once. A refutation of a step pays at once, except to the author of
+ * the reduction it refutes (held for good: refuting your own reduction is no progress). Merges before ESCROW_FROM keep
+ * their points (set it to 0 to recompute them all). The database records the points in full; every page reads them
+ * through mergeBoard / mergeSolved / mergeProfile, which apply the escrow to its rows too.
+ */
+export const ESCROW_FROM = Date.parse("2026-11-30T16:00:00Z");
+/** The part of a solution the escrow looks at. */
+type Payable = { problem_id: string; handle: string; polarity: string; created_at: string };
 type LStep = { id: string; reduction: string; parent: string; k: number; points: number };
 type LReduction = { id: string; target: string; handle: string; pr_url: string; steps: string[] };
 /** An event for a profile; pr: the credit it stands for (accepted), to match the solutions it belongs to. */
@@ -95,6 +112,8 @@ export type World = {
   ids: Set<string>;
   handles: number;
   entries: number;
+  /** Whether a solution's points are held in escrow (see ESCROW_FROM): a proof of a step of an unreleased tree. */
+  held: (s: Payable) => boolean;
 };
 
 export type Lookup = (id: string) => { difficulty: number; kind: Kind; fame?: number; prize?: string | null; forumPosts?: number } | undefined;
@@ -109,7 +128,9 @@ export type Lookup = (id: string) => { difficulty: number; kind: Kind; fame?: nu
  *    step worth max(1, the target's points / n), the database's figure when it has the step;
  *  - statements/<id>.lean and shorter proofs: no points, shown in the person's history.
  */
-export function computeWorld(entries: LedgerEntry[], problem: Lookup, dbSteps: Map<string, { points: number; reduction: string }>, repo: string): World {
+export function computeWorld(
+  entries: LedgerEntry[], problem: Lookup, dbSteps: Map<string, { points: number; reduction: string }>, repo: string, escrowFrom = ESCROW_FROM,
+): World {
   const sorted = [...entries].sort((a, b) => (a.merged_at < b.merged_at ? -1 : a.merged_at > b.merged_at ? 1 : a.pr - b.pr));
   const url = (n: number) => `https://github.com/${repo}/pull/${n}`;
   const formalized = new Set<string>();
@@ -227,9 +248,32 @@ export function computeWorld(entries: LedgerEntry[], problem: Lookup, dbSteps: M
       cur = red.target;
     }
   }
+  // Escrow: a step's points are paid once its whole tree up to a catalogue problem has every hypothesis proved.
+  const released = new Map<string, boolean>();
+  const isReleased = (rid: string, depth = 0): boolean => {
+    const known = released.get(rid);
+    if (known !== undefined) return known;
+    const red = reductions.get(rid);
+    const parent = red ? steps.get(red.target) : undefined;
+    const ok = !!red && depth < 100 && red.steps.every((s) => firsts.get(s)?.polarity === "proof") && (!parent || isReleased(parent.reduction, depth + 1));
+    released.set(rid, ok);
+    return ok;
+  };
+  const held = (s: Payable) => {
+    const st = steps.get(s.problem_id);
+    if (!st || !(Date.parse(s.created_at) >= escrowFrom)) return false;
+    if (s.polarity === "disproof") return reductions.get(st.reduction)?.handle.toLowerCase() === s.handle.toLowerCase();
+    return !isReleased(st.reduction);
+  };
+  for (const c of credits) {
+    if (c.points > 0 && held(c)) {
+      c.held = c.points;
+      c.points = 0;
+    }
+  }
   const people = new Set<string>();
   for (const e of entries) people.add(e.handle.toLowerCase());
-  return { credits, firsts, byHandle, events, ids, handles: people.size, entries: entries.length };
+  return { credits, firsts, byHandle, events, ids, handles: people.size, entries: entries.length, held };
 }
 
 /** A pull request by its number ("#closed" kept for a closure by reduction), whatever owner its link names: the
@@ -251,10 +295,27 @@ export function extraCredits(world: World, dbSolved: Solved[]): Credit[] {
   return [...world.firsts.values()].filter((c) => !problems.has(c.problem_id) && !prs.has(prKey(c.pr_url)));
 }
 
+/** The database's solutions with the points held in escrow shown as 0 (a new list when any is held). */
+export function escrowSolved<T extends { problem_id: string; polarity: string; created_at: string; points: number; handle?: string }>(
+  world: World | undefined, rows: T[], handle?: string,
+): T[] {
+  if (!world) return rows;
+  let out: T[] | null = null;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.points > 0 && world.held({ ...r, handle: r.handle ?? handle ?? "" })) {
+      out ??= [...rows];
+      out[i] = { ...r, points: 0 };
+    }
+  }
+  return out ?? rows;
+}
+
 /** Every solved problem: the database's list plus the ledger's first solves it lacks, newest first. */
-export function mergeSolved(dbSolved: Solved[], extra: Credit[]): Solved[] {
-  if (!extra.length) return dbSolved;
-  return [...dbSolved, ...extra.map(strip)].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
+export function mergeSolved(dbSolved: Solved[], extra: Credit[], world?: World): Solved[] {
+  const db = escrowSolved(world, dbSolved);
+  if (!extra.length) return db;
+  return [...db, ...extra.map(strip)].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
 }
 
 export function mergeStats(stats: Stats, extra: Credit[], world: World, now = Date.now()): Stats {
@@ -308,8 +369,16 @@ export function mergeBoard(
     for (const r of rows.values()) Object.assign(r, { solved: 0, disproofs: 0, points: 0, agent: null, model: null });
     for (const c of chrono([...world.firsts.values()])) if (Date.parse(c.created_at) >= since) add(c);
   } else {
-    if (!extra.length && dbBoard.length < 200) return dbBoard;
-    for (const s of chrono(dbSolved)) if (!inBoard.has(s.handle.toLowerCase()) && Date.parse(s.created_at) >= since) add(s);
+    // Points the database counted that are held in escrow (its board sums the full points of every solution).
+    let changed = false;
+    for (const s of dbSolved) {
+      const r = rows.get(s.handle.toLowerCase());
+      if (!r || !inBoard.has(s.handle.toLowerCase()) || s.points <= 0 || Date.parse(s.created_at) < since || !world.held(s)) continue;
+      r.points = Math.max(0, r.points - s.points);
+      changed = true;
+    }
+    if (!changed && !extra.length && dbBoard.length < 200) return dbBoard;
+    for (const s of chrono(escrowSolved(world, dbSolved))) if (!inBoard.has(s.handle.toLowerCase()) && Date.parse(s.created_at) >= since) add(s);
     const gapFrom = boardAt && solvedAt && boardAt > solvedAt ? solvedAt - 60_000 : Infinity;
     for (const c of chrono(extra)) {
       const t = Date.parse(c.created_at);
@@ -329,8 +398,16 @@ const asEvent = (e: LEvent) => ({ id: e.id, kind: e.kind, problem_id: e.problem_
 /** One person's profile: the database's, with the ledger's solutions it lacks (union by pull request); built from the
  * ledger alone when the database has none to give. A proof the ledger has but that is not the first solve of its
  * problem shows with no points; a closure by reduction shows only where it is the solution of record. */
-export function mergeProfile(p: Profile | null, handle: string, world: World, dbSolved: Solved[], extra: Credit[]): Profile | null {
+export function mergeProfile(p0: Profile | null, handle: string, world: World, dbSolved0: Solved[], extra: Credit[]): Profile | null {
   const k = handle.toLowerCase();
+  const dbSolved = escrowSolved(world, dbSolved0);
+  let p = p0;
+  if (p) {
+    // The database's own points, less what is held in escrow.
+    const solutions = escrowSolved(world, p.solutions, p.handle);
+    const heldPts = p.solutions.reduce((a, s, i) => a + s.points - solutions[i].points, 0);
+    if (heldPts) p = { ...p, solutions, points: Math.max(0, (p.points ?? p.solutions.reduce((a, s) => a + s.points, 0)) - heldPts) };
+  }
   const dbRow = new Map(dbSolved.map((s) => [prKey(s.pr_url), s]));
   const extraPr = new Set(extra.map((c) => prKey(c.pr_url)));
   const isRecord = (c: Credit) => dbRow.has(prKey(c.pr_url)) || extraPr.has(prKey(c.pr_url));
