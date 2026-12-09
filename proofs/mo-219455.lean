@@ -10,35 +10,24 @@ private def torsionGenerated (G : GrpCat.{u}) : Subgroup G :=
   Subgroup.closure { g : G | IsOfFinOrder g }
 
 private theorem map_mem_torsionGenerated {G H : GrpCat.{u}} (f : G ⟶ H) :
-    torsionGenerated G ≤ (torsionGenerated H).comap f.hom := by
-  refine (Subgroup.closure_le _).mpr ?_
-  intro g hg
-  exact Subgroup.mem_comap.mpr (Subgroup.subset_closure (f.hom.isOfFinOrder hg))
+    torsionGenerated G ≤ (torsionGenerated H).comap f.hom :=
+  (Subgroup.closure_le _).mpr fun g hg => Subgroup.subset_closure (f.hom.isOfFinOrder hg)
 
 private def torsionGeneratedFunctor : GrpCat.{u} ⥤ GrpCat.{u} where
   obj G := GrpCat.of (torsionGenerated G)
   map f := GrpCat.ofHom <|
     (f.hom.comp (torsionGenerated _).subtype).codRestrict _
       fun x => map_mem_torsionGenerated f x.property
-  map_id _ := by
-    apply GrpCat.ext
-    intro x
-    rfl
-  map_comp _ _ := by
-    apply GrpCat.ext
-    intro x
-    rfl
+  map_id _ := GrpCat.ext fun _ => rfl
+  map_comp _ _ := GrpCat.ext fun _ => rfl
 
 private theorem torsionGeneratedFunctor_nonidentity :
     ¬ Nonempty (torsionGeneratedFunctor.{u} ≅ 𝟭 GrpCat.{u}) := by
   rintro ⟨iso⟩
   let G := GrpCat.of (ULift.{u} (Multiplicative ℤ))
-  have h : torsionGenerated G ≤ ⊥ := by
-    refine (Subgroup.closure_le _).mpr ?_
-    intro x hx
+  have h : torsionGenerated G ≤ ⊥ := (Subgroup.closure_le _).mpr fun x hx => by
     have down := (MulEquiv.ulift : G ≃* Multiplicative ℤ)
-    have horder : IsOfFinOrder (down x) := down.toMonoidHom.isOfFinOrder hx
-    exact Subgroup.mem_bot.mpr (down.injective (horder.eq_one'.trans down.map_one.symm))
+    exact Subgroup.mem_bot.mpr (down.injective ((down.toMonoidHom.isOfFinOrder hx).eq_one'.trans down.map_one.symm))
   have : Subsingleton (torsionGeneratedFunctor.obj G) :=
     ⟨fun x y => Subtype.ext
       ((Subgroup.mem_bot.mp (h x.property)).trans
@@ -56,10 +45,7 @@ private theorem gal_mul_X (f : ℚ[X]) : Nonempty ((f * X).Gal ≃* f.Gal) := by
   · subst f
     rw [zero_mul]
     exact ⟨MulEquiv.refl _⟩
-  refine ⟨MulEquiv.ofBijective (Gal.restrictDvd (dvd_mul_right f X)) ⟨?_, ?_⟩⟩
-  · intro a b hab
-    exact Gal.restrictProd_injective f X (Prod.ext hab (Subsingleton.elim _ _))
-  · exact Gal.restrictDvd_surjective _ (mul_ne_zero hf X_ne_zero)
+  exact ⟨MulEquiv.ofBijective (Gal.restrictDvd (dvd_mul_right f X)) ⟨fun a b hab => Gal.restrictProd_injective f X (Prod.ext hab (Subsingleton.elim _ _)), Gal.restrictDvd_surjective _ (mul_ne_zero hf X_ne_zero)⟩⟩
 
 theorem OMA.solution : type_of% @OMA.S_mo_219455.main := by
   refine ⟨LinearMap.mulRight ℚ X, torsionGeneratedFunctor, torsionGeneratedFunctor_nonidentity, ?_⟩

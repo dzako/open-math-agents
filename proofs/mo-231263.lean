@@ -2,10 +2,6 @@ import OMAStatements.S_mo_231263
 import Mathlib
 open OMA.S_mo_231263
 
-private lemma off_skew {d : ℕ} (v : Fin d → ℝ) : (off v).transpose = -off v := by
-  ext i j
-  cases i <;> cases j <;> simp [off, Matrix.transpose_apply, Matrix.fromBlocks]
-
 private lemma comm_identity {d : ℕ} (A : Matrix (Fin d) (Fin d) ℝ)
     (h : A.transpose = -A) (v : Fin d → ℝ) :
     block A 0 * off v - off v * block A 0 = off (A.mulVec v) := by
@@ -44,7 +40,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_231263.main := by
   · intro X
     constructor
     · rintro ⟨v, rfl⟩
-      exact ⟨off_skew v, by simp [off, Matrix.fromBlocks], by simp [off, Matrix.fromBlocks]⟩
+      exact ⟨by ext i j <;> cases i <;> cases j <;> simp [off, Matrix.transpose_apply, Matrix.fromBlocks], by simp [off, Matrix.fromBlocks]⟩
     · rintro ⟨hs, hzero, hlast⟩
       refine ⟨fun i => X (.inl i) (.inr ()), ?_⟩
       ext i j

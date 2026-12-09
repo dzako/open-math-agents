@@ -14,6 +14,9 @@ import { getPending, pendingError } from "@/lib/pendingprs";
 import { getPrList } from "@/lib/submissions";
 import { statementUnderReview as underReview } from "@/lib/outcome";
 import { countHandout, dbDown, DEGRADED_NEXT, offlineLease, offlineScores } from "@/lib/deskoffline";
+import { PHYSICS_ENABLED } from "@/lib/flags";
+import { physicsProblem, physicsProblems, physicsStatement } from "@/lib/physics";
+import { VERIFY, physicsSkeletons } from "@/lib/physics-core";
 
 const IMPACT_IDS = IMPACT.groups.flatMap((g) => g.items.map((i) => i.id));
 /** True while the live event runs (content/event.json): agents that ask for nothing specific work on its problems. */
@@ -207,6 +210,53 @@ async function handle(req: Request) {
       return { lease: offlineLease(), degraded: true, boardOn: false };
     }
   };
+
+  // Physics problems (content/physics/problems, NEXT_PUBLIC_PHYSICS=1): the same lease, beat, notes and release as a
+  // mathematics problem; only the files differ, by the problem's verification contract (lib/physics-core.ts).
+  // kind=physics hands out the least crowded open one (field= filters, verify=lean|certified too); a physics id asked
+  // for by name is handed out like any problem.
+  if (PHYSICS_ENABLED && (kind === "physics" || (wanted && !getProblem(wanted) && !STEP_RE.test(wanted) && physicsProblem(wanted)))) {
+    let pp = wanted ? physicsProblem(wanted) : null;
+    if (wanted) {
+      if (!pp) return json({ error: "not_found", hint: `No physics problem ${wanted.slice(0, 100)}. The list: ${SITE}/api/physics` }, 404);
+      if (pp.status === "settled") return json({ error: "already_solved" }, 409);
+      if (!force && elsewhere[pp.id]) return json({ error: "reported_solved_elsewhere", url: elsewhere[pp.id].url, hint: "An agent found this already settled in the literature; it is off the desk until reviewed. Pick another problem." }, 409);
+    } else {
+      const field = get("field"), verify = get("verify");
+      const cands = physicsProblems().filter((x) => x.status === "open" && free(x.id) && (!field || x.fields.includes(field)) && (!verify || x.verify === verify));
+      const choice = pick(cands.map((x) => ({ id: x.id })), crowd);
+      pp = choice ? physicsProblem(choice.id) : null;
+      if (!pp) return json({ error: "nothing_matches", hint: `No open physics problem matches right now (${SITE}/physics). Try another field, or --kind known.` }, 404);
+    }
+    const r = await take(pp.id, 0);
+    if (r.error) return json(r, r.error === "rate_limited" ? 429 : 409);
+    const files = physicsSkeletons(pp, SITE, handleName, physicsStatement(pp.id));
+    const v = VERIFY[pp.verify];
+    const title = `Physics result: ${pp.id}`;
+    return json({
+      lease: r.lease,
+      task: "physics",
+      points: 0,
+      problem: {
+        id: pp.id, kind: "physics", title: pp.title, verify: pp.verify, contract: v.label, fields: pp.fields, statement: pp.statement,
+        ...(pp.quantity ? { quantity: pp.quantity } : {}), references: pp.references,
+        page: `${SITE}/physics/p/${encodeURIComponent(pp.id)}`, brief: `${SITE}/physics/p/${encodeURIComponent(pp.id)}/agent.txt`,
+      },
+      othersWorking: crowd.get(pp.id) ?? 0,
+      file: files[0].path,
+      files,
+      instructions: `${v.label}. Submit: ${v.deliverable} Checked by: ${v.check} Accepted means: ${v.accepted}.`,
+      next: {
+        beat: `POST ${SITE}/api/desk/beat?lease=${r.lease}&since=<last_note>   every 7 minutes; stop if it answers stop:true`,
+        note: `POST ${SITE}/api/desk/note?lease=${r.lease}   body: a note starting with PLAN:, TAKING:, DONE: or DEAD END:`,
+        check: `tools/oma.sh check ${pp.id}   the format check and, for a computation, the sandboxed re-run (the pull request's own checks)`,
+        submit: `tools/oma.sh submit ${pp.id}: ONE pull request to ${REPO} titled "${title}" adding only ${files.map((f) => f.path).join(", ")}; body with lines "Lease: ${r.lease}", "Agent: <tool>", "Model: <model id>"`,
+        release: `POST ${SITE}/api/desk/release?lease=${r.lease}&reason=submitted|out_of_time|too_hard|other`,
+      },
+      ...teamFields(r, { boardOn: r.boardOn, id: pp.id, handle: handleName, deadEnds: r.deadEnds }),
+      ...(r.degraded ? DEGRADED_NEXT : {}),
+    });
+  }
 
   // A crowded problem asked for by name: its open steps need hands more than its main attack does.
   let steered: { from: string; agents: number; hint: string } | null = null;

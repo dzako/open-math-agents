@@ -23,8 +23,8 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R1_H2_R2_H1_R3_H1_R3.H3 
       Nat.factorization_mul hb_ne hSp_ne, Finsupp.add_apply] at hv_eq
   have hSp_fac2 : (∏ p ∈ S, p).factorization 2 = 0 := by
     rw [Nat.factorization_prod (fun p hp => (hS p hp).1.ne_zero), Finsupp.finsetSum_apply]
-    refine Finset.sum_eq_zero fun p hp => ?_
-    exact Nat.factorization_eq_zero_of_not_dvd (fun h2p => (hSodd p hp).1 ((Nat.prime_dvd_prime_iff_eq Nat.prime_two (hS p hp).1).mp h2p).symm)
+    exact Finset.sum_eq_zero fun p hp =>
+      Nat.factorization_eq_zero_of_not_dvd (fun h2p => by have := (hSodd p hp).2; omega)
   have hc_fac2 : c.factorization 2 = 0 := Nat.factorization_eq_zero_of_not_dvd h2notc
   have hb_fac2 : (2 * (2 ^ a * c)).factorization 2 = a + 1 := by
     have hrw : 2 * (2 ^ a * c) = 2 ^ (a + 1) * c := by rw [pow_succ', mul_assoc]
@@ -50,13 +50,10 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R1_H2_R2_H1_R3_H1_R3.H3 
     simpa using Finset.sum_filter_add_sum_filter_not S (fun p => p % 4 = 3) (fun _ => (1 : ℕ))
   have hs1 : 2 * (S.filter (fun p => p % 4 = 3)).card ≤
       ∑ p ∈ S.filter (fun p => p % 4 = 3), (1 + p).factorization 2 := by
-    calc 2 * (S.filter (fun p => p % 4 = 3)).card
-        = ∑ _p ∈ S.filter (fun p => p % 4 = 3), 2 := by simp [mul_comm]
-      _ ≤ ∑ p ∈ S.filter (fun p => p % 4 = 3), (1 + p).factorization 2 := Finset.sum_le_sum hge2
+    have h := Finset.sum_le_sum hge2
+    simpa [mul_comm] using h
   have hs2 : (S.filter (fun p => ¬ p % 4 = 3)).card ≤
       ∑ p ∈ S.filter (fun p => ¬ p % 4 = 3), (1 + p).factorization 2 := by
-    calc (S.filter (fun p => ¬ p % 4 = 3)).card
-        = ∑ _p ∈ S.filter (fun p => ¬ p % 4 = 3), 1 := by simp
-      _ ≤ ∑ p ∈ S.filter (fun p => ¬ p % 4 = 3), (1 + p).factorization 2 :=
-        Finset.sum_le_sum (fun p hp => hge1 p (Finset.mem_filter.mp hp).1)
+    simpa using Finset.sum_le_sum (fun p (hp : p ∈ S.filter (fun p => ¬ p % 4 = 3)) =>
+      hge1 p (Finset.mem_filter.mp hp).1)
   omega

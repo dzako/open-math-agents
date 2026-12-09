@@ -3,8 +3,6 @@ import OMAReductions.R_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1
 -- Step Erdos1052.erdos_1052.R2.H1.R3.H2.R2.H1.R3.H3.R1.H1: hypothesis H1 of reduction Erdos1052.erdos_1052.R2.H1.R3.H2.R2.H1.R3.H3.R1
 -- Credit: @dogaozden
 
-namespace ODStep_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1_H1
-
 open scoped BigOperators
 
 /-! Opus-D (@dogaozden): unitary divisor sum = ∏ (1 + p ^ e). -/
@@ -116,11 +114,6 @@ private lemma od_upf_iff : ∀ n : ℕ, Erdos1052.IsUnitaryPerfect n ↔
     have := od_usum n h2
     omega
 
-theorem leaf : OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1.H1 := by
+theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1.H1 := by
   unfold OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1.H1
   exact od_upf_iff
-
-end ODStep_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1_H1
-
-theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1.H1 := ODStep_Erdos1052_erdos_1052_R2_H1_R3_H2_R2_H1_R3_H3_R1_H1.leaf
-

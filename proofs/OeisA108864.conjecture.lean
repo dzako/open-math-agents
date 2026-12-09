@@ -1,7 +1,9 @@
 import FormalConjectures.OEIS.«108864»
-import Mathlib.Tactic.NormNum.Prime
 
-/-! Shorter disproof of `OeisA108864.conjecture` via 815634435. -/
+/-!
+The counterexample is 815634435. This adapts the merged Left to Solve proof,
+using Mathlib's prime-factorization formula to compute its divisor sum.
+-/
 
 open OeisA108864 ArithmeticFunction
 
@@ -14,12 +16,6 @@ private lemma gsub (n r : ℕ) (ds : List ℕ) (h : (ds.filter fun d => decide (
     by_cases hd : d ∣ n <;> simp [hd] at h ⊢
     · rw [if_pos (by omega), ih _ (by omega)]; omega
     · exact ih _ h
-
-private lemma sig_p (p m : ℕ) (hp : p.Prime) (hc : p.Coprime m) :
-    sigma 1 (p * m) = (p + 1) * sigma 1 m := by
-  rw [isMultiplicative_sigma.map_mul_of_coprime hc,
-    sigma_one_apply, hp.divisors]
-  simp [hp.ne_one.symm, add_comm]
 
 private lemma pdef (n : ℕ) (h1 : 0 < ∑ d ∈ n.properDivisors, d)
     (h2 : ∑ d ∈ n.properDivisors, d ≤ n) :
@@ -38,9 +34,8 @@ theorem OMA.disproof : ¬ (type_of% @OeisA108864.conjecture) := by
   let n := 815634435
   have hs : ∑ d ∈ n.properDivisors, d = 815634429 := by
     have hσ : sigma 1 n = 1631268864 := by
-      rw [show n = 3 * (5 * (7 * (11 * (547 * (1291 * 1))))) by rfl]
-      repeat rw [sig_p _ _ (by norm_num) (by decide)]
-      norm_num
+      rw [sigma_eq_prod_primeFactors_sum_range_factorization_pow_mul (by decide : n ≠ 0)]
+      decide +kernel
     rw [sigma_one_apply, Nat.sum_divisors_eq_sum_properDivisors_add_self] at hσ
     omega
   have hn : A n := ⟨by decide, by rw [pdef _ (by omega) (by omega), hs]; decide⟩

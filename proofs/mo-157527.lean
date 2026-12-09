@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_157527
-import Mathlib
 open OMA.S_mo_157527
 private theorem mid (S T : Submodule ℂ V) (h : S ≤ T) (n : ℕ)
     (hs : Module.finrank ℂ S ≤ n) (ht : n ≤ Module.finrank ℂ T) :
@@ -12,13 +11,9 @@ private theorem mid (S T : Submodule ℂ V) (h : S ≤ T) (n : ℕ)
     obtain ⟨P,hP,pT,dp⟩ := ih (by omega) (by omega)
     have lt : P < T := lt_of_le_of_ne pT (by rintro rfl; omega)
     obtain ⟨x,hx,hx'⟩ := SetLike.exists_of_lt lt
-    let D := Submodule.span ℂ ({x} : Set V)
-    have dD : Module.finrank ℂ D = 1 := finrank_span_singleton (by rintro rfl; exact hx' P.zero_mem)
-    have dx : x ∈ D := Submodule.mem_span_singleton_self x
-    have lt' : P < P ⊔ D := lt_iff_le_not_ge.mpr ⟨le_sup_left, fun hh => hx' (hh ((le_sup_right : D ≤ P ⊔ D) dx))⟩
-    have hi := Submodule.finrank_lt_finrank_of_lt lt'
-    have hi' := Submodule.finrank_sup_add_finrank_inf_eq P D
-    exact ⟨P ⊔ D,hP.trans le_sup_left,sup_le pT ((Submodule.span_singleton_le_iff_mem x T).2 hx),by omega⟩
+    exact ⟨P ⊔ Submodule.span ℂ {x}, hP.trans le_sup_left,
+      sup_le pT ((Submodule.span_singleton_le_iff_mem x T).2 hx),
+      (Submodule.finrank_sup_span_singleton hx').trans (by omega)⟩
 private theorem lineOf (U : Plane) : ∃ A : Submodule ℂ V, A ≤ U.val ∧ Module.finrank ℂ A = 1 := by
   obtain ⟨A,-,ha,hd⟩ := mid ⊥ U.val bot_le 1 (by simp) (by rw [U.property]; decide)
   exact ⟨A,ha,hd⟩

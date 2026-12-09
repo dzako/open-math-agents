@@ -63,63 +63,19 @@ theorem mem_walk {q : ℕ → Bool} (mono : ∀ a b, a ≤ b → q b = true → 
         · exact Or.inl e
         · exact Or.inr ⟨by omega,by omega,hq⟩
     · simp [walk, hi]; intro hij _; cases hj : q j <;> simp_all [mono i j hij]
-theorem nodup_walk (q : ℕ → Bool) (mono : ∀ a b, a ≤ b → q b = true → q a = true) (n i : ℕ) : (walk q n i).Nodup := by
-  induction n generalizing i with
-  | zero => simp [walk]
-  | succ n ih => by_cases hi : q i = true <;> simp [walk,hi,mem_walk mono,ih]
 def value (x v w : ℕ) := val (x,v,w)
 theorem vmono {x v w X V W : ℕ} (hx : x ≤ X) (hv : v ≤ V) (hw : w ≤ W) : value x v w ≤ value X V W := by simp only [value,val]; gcongr
 def xs (C : ℕ) := walk (fun x => decide (value x 0 0 ≤ C)) C 1
 def vs (C x : ℕ) := walk (fun v => decide (value x v 0 ≤ C)) (C+1) 0
-def ws (C x v : ℕ) := walk (fun w => decide (value x v w ≤ C)) (C+1) 0
-def pts (C : ℕ) : List T := (xs C).flatMap fun x => (vs C x).flatMap fun v => (ws C x v).map fun w => (x,v,w)
 end OMA.S_oeis_a331012
 
 namespace OMA.S_oeis_a331012
 theorem bits {F : ℕ → ℕ} (h : Monotone F) (C n i j : ℕ) : j ∈ walk (fun a => decide (F a ≤ C)) n i ↔ i ≤ j ∧ j < i+n ∧ F j ≤ C := by
   rw [mem_walk]; simp
   intro a b hab; simp only [decide_eq_true_eq]; exact fun hb => (h hab).trans hb
-theorem mem_pts (C x v w : ℕ) : (x,v,w) ∈ pts C ↔ 0 < x ∧ value x v w ≤ C := by
-  simp only [pts,List.mem_flatMap,List.mem_map, Prod.mk.injEq]
-  have X := bits (F := fun x => value x 0 0) (fun _ _ h => vmono h le_rfl le_rfl) C C 1
-  have V := fun x => bits (F := fun v => value x v 0) (fun _ _ h => vmono le_rfl h le_rfl) C (C+1) 0
-  have W := fun x v => bits (F := fun w => value x v w) (fun _ _ h => vmono le_rfl le_rfl h) C (C+1) 0
-  constructor
-  · rintro ⟨a,ha,b,hb,c,hc,rfl,rfl,rfl⟩
-    exact ⟨((X _).mp ha).1, ((W _ _ _).mp hc).2.2⟩
-  · rintro ⟨hx,hC⟩
-    have hb := (side_bound x v w hx).trans hC
-    refine ⟨x,(X _).mpr ⟨hx,by omega,(vmono le_rfl (Nat.zero_le _) (Nat.zero_le _)).trans hC⟩,v,(V _ _).mpr ⟨by omega,by omega,(vmono le_rfl le_rfl (Nat.zero_le _)).trans hC⟩,w,(W _ _ _).mpr ⟨by omega,by omega,hC⟩,rfl,rfl,rfl⟩
 end OMA.S_oeis_a331012
 
 namespace OMA.S_oeis_a331012
-private theorem orth {α : Type} {l : List ℕ} (h : l.Nodup) (fn : ℕ → List α) (tag : α → ℕ) (ht : ∀ i a, a ∈ fn i → tag a = i) (hn : ∀ i, (fn i).Nodup) : (l.flatMap fn).Nodup := by
-  apply List.nodup_flatMap.mpr
-  refine ⟨fun i _ => hn i,h.imp ?_⟩
-  intro i j ne
-  exact List.disjoint_left.mpr fun _ ha hb => ne ((ht i _ ha).symm.trans (ht j _ hb))
-private theorem nd {F : ℕ → ℕ} (h : Monotone F) (C n i : ℕ) : (walk (fun a => decide (F a ≤ C)) n i).Nodup := by
-  apply nodup_walk; intro a b hab; simp only [decide_eq_true_eq]; exact fun hb => (h hab).trans hb
-theorem pts_nd (C : ℕ) : (pts C).Nodup := by
-  unfold pts
-  apply orth (tag := Prod.fst)
-  · exact nd (F := fun x => value x 0 0) (fun _ _ h => vmono h le_rfl le_rfl) C C 1
-  · intro i a ha; simp only [List.mem_flatMap,List.mem_map] at ha; obtain ⟨v,_,w,_,rfl⟩ := ha; rfl
-  · intro x; apply orth (tag := fun t : T => t.2.1)
-    · exact nd (F := fun v => value x v 0) (fun _ _ h => vmono le_rfl h le_rfl) C (C+1) 0
-    · intro i a ha; obtain ⟨w,_,rfl⟩ := List.mem_map.mp ha; rfl
-    · intro v; apply List.Nodup.map (fun _ _ h => congrArg (fun t : T => t.2.2) h)
-      exact nd (F := fun w => value x v w) (fun _ _ h => vmono le_rfl le_rfl h) C (C+1) 0
-theorem f_count (C A : ℕ) (hA : A ≤ C) : f A = ((pts C).map val).count A := by
-  let l := (pts C).filter (fun t => val t == A)
-  calc
-    f A = l.toFinset.card := by
-      apply fiber_eq; rintro ⟨x,v,w⟩
-      simp only [l,List.mem_toFinset,List.mem_filter,mem_pts,beq_iff_eq]
-      change (0 < x ∧ val (x,v,w) ≤ C) ∧ val (x,v,w) = A ↔ 0 < x ∧ val (x,v,w) = A
-      omega
-    _ = l.length := List.toFinset_card_of_nodup ((pts_nd C).filter _)
-    _ = _ := by simp [l,List.count_eq_length_filter,List.filter_map,Function.comp_def]
 end OMA.S_oeis_a331012
 
 namespace OMA.S_oeis_a331012
@@ -344,74 +300,9 @@ theorem r10 : Ranked 403200 11 9 := by
 end OMA.S_oeis_a331012
 
 namespace OMA.S_oeis_a331012
-abbrev Sheet := ℕ × ℕ × ℕ -- length, packed 16-bit starts, packed 8-bit spans
-def certifyV (L H x : ℕ) : ℕ → ℕ → ℕ → ℕ → Bool
-  | 0,v,_,_ => decide (H < value x v 0)
-  | n+1,v,g,s =>
-    let a := g % 65536
-    let b := s % 256
-    (decide (a = 0 ∨ value x v (a-1) < L) && decide (H < value x v (a+b))) &&
-      certifyV L H x n (v+1) (g/65536) (s/256)
-def emitV (x : ℕ) : ℕ → ℕ → ℕ → ℕ → List T
-  | 0,_,_,_ => []
-  | n+1,v,g,s =>
-    ((List.range (s%256)).map fun d => (x,v,g%65536+d)) ++ emitV x n (v+1) (g/65536) (s/256)
-theorem coverV {L H x j w : ℕ} (lo : L ≤ value x j w) (hi : value x j w ≤ H)
-    (n v g s : ℕ) (hv : v ≤ j) (hc : certifyV L H x n v g s) : (x,j,w) ∈ emitV x n v g s := by
-  induction n generalizing v g s with
-  | zero =>
-    have hb : H < value x v 0 := of_decide_eq_true hc
-    have := vmono (x:=x) le_rfl hv (Nat.zero_le w); omega
-  | succ n ih =>
-    simp only [certifyV,Bool.and_eq_true,decide_eq_true_eq] at hc
-    simp only [emitV,List.mem_append,List.mem_map,List.mem_range]
-    by_cases hj : j = v
-    · subst j; left
-      have hl : g%65536 ≤ w := by
-        by_contra! bad
-        have hm := vmono (x:=x) (v:=v) le_rfl le_rfl (show w ≤ g%65536-1 by omega)
-        rcases hc.1.1 with h | h <;> omega
-      have hu : w < g%65536 + s%256 := by
-        by_contra! bad
-        have hm := vmono (x:=x) (v:=v) le_rfl le_rfl bad
-        omega
-      exact ⟨w-g%65536, by omega, by congr 2 <;> omega⟩
-    · exact Or.inr (ih _ _ _ (by omega) hc.2)
-def certifyX (L H : ℕ) : List Sheet → ℕ → Bool
-  | [],x => decide (H < value x 0 0)
-  | (n,g,s)::rs,x => certifyV L H x n 0 g s && certifyX L H rs (x+1)
-def emitX : List Sheet → ℕ → List T
-  | [],_ => []
-  | (n,g,s)::rs,x => emitV x n 0 g s ++ emitX rs (x+1)
-theorem coverX {L H i j w : ℕ} (lo : L ≤ value i j w) (hi : value i j w ≤ H)
-    (rs : List Sheet) (x : ℕ) (hx : x ≤ i) (hc : certifyX L H rs x) : (i,j,w) ∈ emitX rs x := by
-  induction rs generalizing x with
-  | nil => have hb : H < value x 0 0 := of_decide_eq_true hc
-           have := vmono hx (Nat.zero_le j) (Nat.zero_le w); omega
-  | cons r rs ih =>
-    rcases r with ⟨n,g,s⟩
-    simp only [certifyX,Bool.and_eq_true] at hc
-    simp only [emitX,List.mem_append]
-    by_cases h : x = i
-    · subst x; exact Or.inl (coverV lo hi _ _ _ _ (Nat.zero_le _) hc.1)
-    · exact Or.inr (ih _ (by omega) hc.2)
 end OMA.S_oeis_a331012
 
 namespace OMA.S_oeis_a331012
-theorem sheet_cap {L H A k b : ℕ} (rs : List Sheet) (hl : L ≤ A) (hh : A ≤ H) (hc : certifyX L H rs 1) (hb : capCheck k b ((emitX rs 1).map val)) : f A ≤ k := by
-  let l := (emitX rs 1).filter (fun p => val p == A && decide (0 < p.1))
-  have eq : f A = l.toFinset.card := by
-    apply fiber_eq; rintro ⟨x,v,w⟩; simp only [l,List.mem_toFinset,List.mem_filter,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq]
-    constructor
-    · rintro ⟨_,e,h⟩; exact ⟨h,e⟩
-    · rintro ⟨hx,e⟩; exact ⟨coverX (show L ≤ value x v w by simpa only [value,e] using hl) (show value x v w ≤ H by simpa only [value,e] using hh) rs 1 hx hc,e,hx⟩
-  rw [eq]
-  apply le_trans (List.toFinset_card_le l)
-  refine le_trans ?_ (cap_sound k b _ hb A)
-  simp only [List.count_eq_length_filter,List.filter_map,List.length_map,l,Function.comp_def]
-  simp_rw [Bool.and_comm (val _ == A)]
-  rw [← List.filter_filter]
-  exact List.length_filter_le ..
 end OMA.S_oeis_a331012
 
 namespace OMA.S_oeis_a331012
@@ -424,28 +315,8 @@ def quickGuess (A x v : ℕ) : ℕ :=
   let r := if n < g*g then g-1 else g
   (r-(2*x+3*v))/2
 
-def makeGS (L H x : ℕ) : ℕ → ℕ → ℕ × ℕ
-  | 0,_ => (0,0)
-  | n+1,v =>
-    let r := makeGS L H x n (v+1)
-    let g := quickGuess L x v
-    let a := if value x v g < L then g+1 else g
-    let b := quickGuess H x v + 1 - a
-    (a + (r.1 <<< 16), b + (r.2 <<< 8))
 end OMA.S_oeis_a331012
 namespace OMA.S_oeis_a331012
-set_option maxRecDepth 300000 in
-set_option maxHeartbeats 90000000 in
-def proposed (L H : ℕ) : List Sheet := (xs H).map fun x =>
-  let n := (vs H x).length
-  (n,makeGS L H x n 0)
-set_option maxRecDepth 300000 in
-set_option maxHeartbeats 90000000 in
-def quickCheck (L H k : ℕ) := certifyX L H (proposed L H) 1 && capCheck k 29 ((emitX (proposed L H) 1).map val)
-set_option maxRecDepth 300000 in
-set_option maxHeartbeats 90000000 in
-theorem quick_cap {L H k A : ℕ} (lo : L ≤ A) (hi : A ≤ H) (hc : quickCheck L H k) : f A ≤ k :=
-  sheet_cap _ lo hi (Bool.and_eq_true_iff.mp hc).1 (Bool.and_eq_true_iff.mp hc).2
 end OMA.S_oeis_a331012
 namespace OMA.S_oeis_a331012
 def fastStart (L x v : ℕ) : ℕ :=
@@ -480,20 +351,6 @@ theorem fastCover {L H x v w : ℕ} (hx : 0 < x) (lo : L ≤ value x v w) (hi : 
     exact ⟨by omega,by omega,(vmono le_rfl le_rfl (Nat.zero_le _)).trans hi⟩
   · apply (bits (F := fun w => value x v w) (fun _ _ h => vmono le_rfl le_rfl h) H (H+1) (fastStart L x v) w).mpr
     exact ⟨start,by omega,hi⟩
-theorem fastCap {L H A k b : ℕ} (hl : L ≤ A) (hh : A ≤ H) (hb : capCheck k b ((fastPts L H).map val)) : f A ≤ k := by
-  let l := (fastPts L H).filter (fun p => val p == A && decide (0 < p.1))
-  have eq : f A = l.toFinset.card := by
-    apply fiber_eq; rintro ⟨x,v,w⟩; simp only [l,List.mem_toFinset,List.mem_filter,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq]
-    constructor
-    · rintro ⟨_,e,h⟩; exact ⟨h,e⟩
-    · rintro ⟨hx,e⟩; exact ⟨fastCover hx (show L ≤ value x v w by simpa only [value,e] using hl) (show value x v w ≤ H by simpa only [value,e] using hh),e,hx⟩
-  rw [eq]
-  apply le_trans (List.toFinset_card_le l)
-  refine le_trans ?_ (cap_sound k b _ hb A)
-  simp only [List.count_eq_length_filter,List.filter_map,List.length_map,l,Function.comp_def]
-  simp_rw [Bool.and_comm (val _ == A)]
-  rw [← List.filter_filter]
-  exact List.length_filter_le ..
 end OMA.S_oeis_a331012
 namespace OMA.S_oeis_a331012
 

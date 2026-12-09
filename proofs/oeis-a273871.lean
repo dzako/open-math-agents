@@ -17,11 +17,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a273871.main := by
         rw [mul_comm 2 e, pow_mul, ← Nat.sq_sub_sq, one_pow]
       rw [this]; exact dvd_mul_right _ _
     have hm2 : m + 1 ≤ 2 ^ m := Nat.lt_two_pow_self
-    have hexp : 4 ^ 2 ^ 2 ^ m = (2 ^ (2 * e)) ^ (2 ^ (2 ^ m - (m + 1))) := by
-      rw [show (4 : ℕ) = 2 ^ 2 by norm_num, ← pow_mul, ← pow_mul, he]
-      congr 1
-      rw [show 2 * 2 ^ (m + 1) = 2 ^ (m + 2) by ring, ← pow_add, ← pow_succ']
-      congr 1
-      omega
-    rw [hexp]
-    exact h1.trans (by simpa using Nat.sub_dvd_pow_sub_pow (2 ^ (2 * e)) 1 (2 ^ (2 ^ m - (m + 1))))
+    apply h1.trans
+    rw [show (4 : ℕ) = 2 ^ 2 by norm_num, ← pow_mul]
+    exact Nat.pow_sub_one_dvd_pow_sub_one 2
+      (Nat.mul_dvd_mul_left 2 (Nat.pow_dvd_pow 2 hm2))

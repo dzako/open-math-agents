@@ -12,9 +12,6 @@ namespace FS5A053735
 
 open OMA.S_oeis_a053735
 
-theorem a_zero : a 0 = 0 := by
-  simp [a]
-
 theorem a_step (n : ℕ) : a n = n % 3 + a (n / 3) := by
   rcases Nat.eq_zero_or_pos n with h | h
   · subst h
@@ -22,16 +19,13 @@ theorem a_step (n : ℕ) : a n = n % 3 + a (n / 3) := by
   · unfold a
     rw [Nat.digits_def' (by norm_num : 1 < 3) h, List.sum_cons]
 
-theorem a_one : a 1 = 1 := by
-  simpa [a_zero] using a_step 1
-
 theorem a_shift (m : ℕ) : ∀ j : ℕ, j < 3 ^ m → a (3 ^ m + j) = 1 + a j := by
   induction m with
   | zero =>
     simp only [pow_zero]
     intro j hj
     obtain rfl : j = 0 := by omega
-    simp [a_zero, a_one]
+    simp [a]
   | succ m ih =>
     intro j hj
     rw [pow_succ] at hj ⊢
@@ -55,7 +49,7 @@ end FS5A053735
 
 open OMA.S_oeis_a053735 FS5A053735 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a053735.main := by
-  refine ⟨by simpa [T, rowStart] using a_zero, fun k => ⟨rfl, fun i _ => by simp [T, rowStart_succ]⟩,
+  refine ⟨by simp [T, rowStart, a], fun k => ⟨rfl, fun i _ => by simp [T, rowStart_succ]⟩,
     fun n _ => ⟨n + 1, fun r hr => ?_⟩⟩
   obtain ⟨k, rfl⟩ : ∃ k, r = k + 1 := ⟨r - 1, by omega⟩
   have hlt : n < 3 ^ k := (Nat.lt_pow_self (by norm_num)).trans_le

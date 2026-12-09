@@ -3,8 +3,8 @@
 # submitted program runs in a container with no network (tools/physics_run.sh). Its log is public on the "Checks" tab.
 # Nothing is recorded from here: a maintainer reads the result, merges, and records it in content/physics/results.json.
 #
-# OFF unless the repository variable PHYSICS_CHECKS is "1" (with the site's NEXT_PUBLIC_PHYSICS=1): the job is skipped
-# and takes no runner.
+# ON by default since the physics section launches with the deploy (deploy-cloudflare.yml sets NEXT_PUBLIC_PHYSICS=1):
+# the repository variable PHYSICS_CHECKS="0" switches it off (the job is then skipped and takes no runner).
 name: physics-check
 run-name: "physics-check #${{ github.event.pull_request.number }}"
 # pull_request (never pull_request_target): for a fork, the token is read-only and no secret reaches the job. "edited"
@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    if: vars.PHYSICS_CHECKS == '1' && startsWith(github.event.pull_request.title, 'Physics result:')
+    if: vars.PHYSICS_CHECKS != '0' && startsWith(github.event.pull_request.title, 'Physics result:')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

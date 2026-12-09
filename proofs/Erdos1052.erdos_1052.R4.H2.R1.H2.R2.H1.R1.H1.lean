@@ -1,141 +1,92 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R4_H2_R1_H2_R2_H1_R1
 
-theorem OMAgi_indep {α : Type} [DecidableEq α] (r : α → α → Prop) [DecidableRel r]
-    (hsym : ∀ x y, r x y → r y x) (k : ℕ) :
-    ∀ X : Finset α, (∀ x ∈ X, (X.filter (fun y => y ≠ x ∧ r x y)).card ≤ k) →
-      ∃ W ⊆ X, X.card ≤ (k + 1) * W.card ∧ ∀ x ∈ W, ∀ y ∈ W, x ≠ y → ¬ r x y := by
-  intro X
-  induction X using Finset.strongInduction with
-  | H X ih =>
-    intro hdeg
-    rcases Finset.eq_empty_or_nonempty X with hX | ⟨x, hx⟩
-    · subst hX
-      exact ⟨∅, Finset.Subset.refl _, by simp, by simp⟩
-    have hss : X.filter (fun y => y ≠ x ∧ ¬ r x y) ⊂ X := by
-      refine Finset.filter_ssubset.2 ⟨x, hx, ?_⟩
-      simp
-    have hdeg' : ∀ z ∈ X.filter (fun y => y ≠ x ∧ ¬ r x y),
-        ((X.filter (fun y => y ≠ x ∧ ¬ r x y)).filter (fun y => y ≠ z ∧ r z y)).card ≤ k := by
-      intro z hz
-      refine le_trans (Finset.card_le_card ?_) (hdeg z (Finset.mem_filter.1 hz).1)
-      intro y hy
-      obtain ⟨hy1, hy2⟩ := Finset.mem_filter.1 hy
-      exact Finset.mem_filter.2 ⟨(Finset.mem_filter.1 hy1).1, hy2⟩
-    obtain ⟨W', hW'sub, hW'card, hW'ind⟩ := ih _ hss hdeg'
-    have hxW' : x ∉ W' := by
-      intro h
-      exact (Finset.mem_filter.1 (hW'sub h)).2.1 rfl
-    refine ⟨insert x W', ?_, ?_, ?_⟩
-    · intro y hy
-      rcases Finset.mem_insert.1 hy with rfl | hy
-      · exact hx
-      · exact (Finset.mem_filter.1 (hW'sub hy)).1
-    · rw [Finset.card_insert_of_notMem hxW']
-      have hsplit : (X.filter (fun y => y ≠ x ∧ ¬ r x y)).card +
-          (X.filter (fun y => ¬ (y ≠ x ∧ ¬ r x y))).card = X.card :=
-        Finset.card_filter_add_card_filter_not _
-      have hrest : (X.filter (fun y => ¬ (y ≠ x ∧ ¬ r x y))).card ≤ k + 1 := by
-        have hsub : X.filter (fun y => ¬ (y ≠ x ∧ ¬ r x y)) ⊆
-            insert x (X.filter (fun y => y ≠ x ∧ r x y)) := by
-          intro y hy
-          obtain ⟨hyX, hyn⟩ := Finset.mem_filter.1 hy
-          by_cases hyx : y = x
-          · exact Finset.mem_insert.2 (Or.inl hyx)
-          · refine Finset.mem_insert.2 (Or.inr (Finset.mem_filter.2 ⟨hyX, hyx, ?_⟩))
-            by_contra hr
-            exact hyn ⟨hyx, hr⟩
-        refine (Finset.card_le_card hsub).trans ((Finset.card_insert_le _ _).trans ?_)
-        exact Nat.succ_le_succ (hdeg x hx)
-      have : (k + 1) * (W'.card + 1) = (k + 1) * W'.card + (k + 1) := by ring
-      omega
-    · intro y hy z hz hyz
-      rcases Finset.mem_insert.1 hy with hyx | hyW
-      · rcases Finset.mem_insert.1 hz with hzx | hzW
-        · exact absurd (hyx.trans hzx.symm) hyz
-        · rw [hyx]
-          exact (Finset.mem_filter.1 (hW'sub hzW)).2.2
-      · rcases Finset.mem_insert.1 hz with hzx | hzW
-        · rw [hzx]
-          intro h
-          exact (Finset.mem_filter.1 (hW'sub hyW)).2.2 (hsym _ _ h)
-        · exact hW'ind y hyW z hzW hyz
+-- Step Erdos1052.erdos_1052.R4.H2.R1.H2.R2.H1.R1.H1: choose one preimage in S for each point of
+-- f(S) (Mathlib's `Finset.exists_subset_injOn_image_eq_of_surjOn`), giving R with f injective on
+-- R and |R| = |f(S)|. On R the relation x — f x has degree at most two (f is injective there
+-- and has no fixed points), so a greedy choice, taking v and discarding f v and the preimage of
+-- v, keeps at least one point in three: a set T with T ∩ f(T) = ∅ and |R| ≤ 3|T|.
+-- Credit: @58trgrgy2s-oss
 
-theorem OMAfg_main (S : Finset ℕ) (f : ℕ → ℕ) (hf : ∀ q ∈ S, f q ≠ q) :
+namespace OMA.P_Erdos1052_erdos_1052_R4_H2_R1_H2_R2_H1_R1_H1
+
+/-- Greedy independent set in the degree-two graph `x — f x` on a set where `f` is injective
+and fixed-point free: pick `v`, discard `f v` and the preimage of `v`, recurse. -/
+theorem greedy (f : ℕ → ℕ) : ∀ (n : ℕ) (R : Finset ℕ), R.card = n → (∀ q ∈ R, f q ≠ q) →
+    Set.InjOn f (R : Set ℕ) → ∃ T ⊆ R, Disjoint T (T.image f) ∧ R.card ≤ 3 * T.card := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+  intro R hRn hfix hinj
+  rcases R.eq_empty_or_nonempty with hR | ⟨v, hv⟩
+  · exact ⟨∅, by simp, by simp, by simp [hR]⟩
+  classical
+  set R' := R.filter (fun x => x ≠ v ∧ x ≠ f v ∧ f x ≠ v) with hR'
+  have hR'R : R' ⊆ R := Finset.filter_subset _ _
+  have hvR' : v ∉ R' := by simp [hR']
+  have hlt : R'.card < R.card := Finset.card_lt_card
+    (Finset.ssubset_iff_of_subset hR'R |>.2 ⟨v, hv, hvR'⟩)
+  have hcard : R.card ≤ R'.card + 3 := by
+    rw [← Finset.card_filter_add_card_filter_not (s := R)
+      (fun x => x ≠ v ∧ x ≠ f v ∧ f x ≠ v)]
+    have hsub : R.filter (fun x => ¬ (x ≠ v ∧ x ≠ f v ∧ f x ≠ v)) ⊆
+        {v, f v} ∪ R.filter (fun x => f x = v) := by
+      intro x hx
+      rw [Finset.mem_filter] at hx
+      rw [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton, Finset.mem_filter]
+      by_cases h1 : x = v
+      · exact Or.inl (Or.inl h1)
+      by_cases h2 : x = f v
+      · exact Or.inl (Or.inr h2)
+      exact Or.inr ⟨hx.1, by by_contra h3; exact hx.2 ⟨h1, h2, h3⟩⟩
+    have hone : (R.filter (fun x => f x = v)).card ≤ 1 := by
+      rw [Finset.card_le_one]
+      intro a ha b hb
+      rw [Finset.mem_filter] at ha hb
+      exact hinj ha.1 hb.1 (ha.2.trans hb.2.symm)
+    have h2 : ({v, f v} : Finset ℕ).card ≤ 2 := Finset.card_le_two
+    have := (Finset.card_le_card hsub).trans (Finset.card_union_le _ _)
+    have hg : (R.filter (fun x => x ≠ v ∧ x ≠ f v ∧ f x ≠ v)).card = R'.card := rfl
+    omega
+  obtain ⟨T', hT'R', hdisj, hT'card⟩ := ih R'.card (by omega) R' rfl
+    (fun q hq => hfix q (hR'R hq)) (hinj.mono (by exact_mod_cast hR'R))
+  have hvT' : v ∉ T' := fun h => hvR' (hT'R' h)
+  refine ⟨insert v T', Finset.insert_subset hv (hT'R'.trans hR'R), ?_, ?_⟩
+  · rw [Finset.disjoint_left]
+    intro a ha hai
+    rw [Finset.mem_image] at hai
+    obtain ⟨x, hx, hxa⟩ := hai
+    rw [Finset.mem_insert] at ha hx
+    rcases ha with rfl | ha
+    · rcases hx with rfl | hx
+      · exact hfix x hv hxa
+      · have := hT'R' hx
+        rw [hR', Finset.mem_filter] at this
+        exact this.2.2.2 hxa
+    · rcases hx with rfl | hx
+      · have := hT'R' ha
+        rw [hR', Finset.mem_filter] at this
+        exact this.2.2.1 hxa.symm
+      · exact Finset.disjoint_left.1 hdisj ha (Finset.mem_image.2 ⟨x, hx, hxa⟩)
+  · rw [Finset.card_insert_of_notMem hvT']
+    omega
+
+theorem main_step : ∀ (S : Finset ℕ) (f : ℕ → ℕ), (∀ q ∈ S, f q ≠ q) →
     ∃ T ⊆ S, Set.InjOn f (T : Set ℕ) ∧ Disjoint T (T.image f) ∧
       (S.image f).card ≤ 3 * T.card := by
+  intro S f hfix
   classical
-  have hch : ∀ y : ℕ, ∃ x : ℕ, y ∈ S.image f → (x ∈ S ∧ f x = y) := by
-    intro y
-    by_cases hy : y ∈ S.image f
-    · obtain ⟨x, hx, hxy⟩ := Finset.mem_image.1 hy
-      exact ⟨x, fun _ => ⟨hx, hxy⟩⟩
-    · exact ⟨0, fun h => absurd h hy⟩
-  choose g hg using hch
-  obtain ⟨R, hR⟩ : ∃ R : Finset ℕ, R = (S.image f).image g := ⟨_, rfl⟩
-  have hRS : R ⊆ S := by
-    intro x hx
-    rw [hR] at hx
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.1 hx
-    exact (hg y hy).1
-  have hfg : ∀ y ∈ S.image f, f (g y) = y := fun y hy => (hg y hy).2
-  have hRinj : Set.InjOn f (R : Set ℕ) := by
-    intro x hx x' hx' hxx
-    rw [Finset.mem_coe, hR] at hx hx'
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.1 hx
-    obtain ⟨y', hy', rfl⟩ := Finset.mem_image.1 hx'
-    rw [hfg y hy, hfg y' hy'] at hxx
-    rw [hxx]
-  have hRcard : R.card = (S.image f).card := by
-    rw [hR]
-    apply Finset.card_image_of_injOn
-    intro y hy y' hy' hyy
-    have h1 := hfg y (Finset.mem_coe.1 hy)
-    have h2 := hfg y' (Finset.mem_coe.1 hy')
-    have hyy' : g y = g y' := hyy
-    calc y = f (g y) := h1.symm
-      _ = f (g y') := by rw [hyy']
-      _ = y' := h2
-  obtain ⟨r, hr⟩ : ∃ r : ℕ → ℕ → Prop, ∀ x y, r x y ↔ (f x = y ∨ f y = x) :=
-    ⟨_, fun _ _ => Iff.rfl⟩
-  have hsym : ∀ x y, r x y → r y x := by
-    intro x y h
-    rcases (hr x y).1 h with h | h
-    · exact (hr y x).2 (Or.inr h)
-    · exact (hr y x).2 (Or.inl h)
-  have hdeg : ∀ x ∈ R, (R.filter (fun y => y ≠ x ∧ r x y)).card ≤ 2 := by
-    intro x _
-    have hsub : R.filter (fun y => y ≠ x ∧ r x y) ⊆
-        {f x} ∪ R.filter (fun y => f y = x) := by
+  obtain ⟨R, hRS, hinj, himg⟩ := Finset.exists_subset_injOn_image_eq_of_surjOn (f := f)
+    (S : Set ℕ) (S.image f) (by
       intro y hy
-      obtain ⟨hyR, _, hor⟩ := Finset.mem_filter.1 hy
-      rcases (hr x y).1 hor with h | h
-      · exact Finset.mem_union.2 (Or.inl (Finset.mem_singleton.2 h.symm))
-      · exact Finset.mem_union.2 (Or.inr (Finset.mem_filter.2 ⟨hyR, h⟩))
-    have hone : (R.filter (fun y => f y = x)).card ≤ 1 := by
-      apply Finset.card_le_one.2
-      intro a ha b hb
-      obtain ⟨haR, hax⟩ := Finset.mem_filter.1 ha
-      obtain ⟨hbR, hbx⟩ := Finset.mem_filter.1 hb
-      exact hRinj (Finset.mem_coe.2 haR) (Finset.mem_coe.2 hbR) (hax.trans hbx.symm)
-    have hu := (Finset.card_le_card hsub).trans (Finset.card_union_le _ _)
-    rw [Finset.card_singleton] at hu
-    omega
-  obtain ⟨W, hWsub, hWcard, hWind⟩ := OMAgi_indep r hsym 2 R hdeg
-  refine ⟨W, fun x hx => hRS (hWsub hx), ?_, ?_, ?_⟩
-  · intro x hx x' hx' hxx
-    exact hRinj (Finset.mem_coe.2 (hWsub (Finset.mem_coe.1 hx)))
-      (Finset.mem_coe.2 (hWsub (Finset.mem_coe.1 hx'))) hxx
-  · rw [Finset.disjoint_left]
-    intro y hyT hyim
-    obtain ⟨x, hxT, hxy⟩ := Finset.mem_image.1 hyim
-    have hne : x ≠ y := by
-      intro hxe
-      rw [← hxe] at hxy
-      exact hf x (hRS (hWsub hxT)) hxy
-    exact hWind x hxT y hyT hne ((hr x y).2 (Or.inl hxy))
-  · rw [← hRcard]
-    omega
+      obtain ⟨x, hx, rfl⟩ := Finset.mem_image.1 hy
+      exact ⟨x, hx, rfl⟩)
+  have hRS' : R ⊆ S := by exact_mod_cast hRS
+  obtain ⟨T, hTR, hdisj, hcard⟩ := greedy f R.card R rfl (fun q hq => hfix q (hRS' hq)) hinj
+  refine ⟨T, hTR.trans hRS', hinj.mono (by exact_mod_cast hTR), hdisj, ?_⟩
+  rw [← himg, Finset.card_image_of_injOn hinj]
+  exact hcard
 
-theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R4_H2_R1_H2_R2_H1_R1.H1 := by
-  intro S f hf
-  exact OMAfg_main S f hf
+end OMA.P_Erdos1052_erdos_1052_R4_H2_R1_H2_R2_H1_R1_H1
+
+theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R4_H2_R1_H2_R2_H1_R1.H1 :=
+  OMA.P_Erdos1052_erdos_1052_R4_H2_R1_H2_R2_H1_R1_H1.main_step

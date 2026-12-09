@@ -3,6 +3,7 @@ import { readSnapshot } from "@/lib/pending-snapshot";
 import { pendingKv } from "@/lib/pendingprs";
 import { readLedger } from "@/lib/ledger";
 import type { Profile } from "@/lib/db";
+import { mergedBatches } from "@/lib/profileHistory";
 import { REPO, SITE } from "@/lib/site";
 
 /**
@@ -23,6 +24,7 @@ export type PrList = { at: string; listedFrom?: string; queue: { running: number
 export type SubmissionState = "sent" | "queued" | "checking" | "verdict" | "review" | "accepted" | "rejected" | "checked" | "fault";
 export type Submission = {
   state: SubmissionState;
+  targets?: string[];
   id: string;
   pr: number | null;
   url: string | null;
@@ -153,7 +155,7 @@ export function openStates(list: PrList, handle?: string): Map<number, Submissio
 }
 
 /** Every recent submission of `handle`, newest first. */
-export async function submissionsOf(handle: string, profile: Profile | null, limit = 40): Promise<{ list: PrList | null; items: Submission[]; now: { waiting: number; minutes: number } | null }> {
+export async function submissionsOf(handle: string, profile: Profile | null, limit: number | "profile" = 40): Promise<{ list: PrList | null; items: Submission[]; ledgerAvailable: boolean; now: { waiting: number; minutes: number } | null }> {
   const h = handle.toLowerCase();
   const [list, ledger] = await Promise.all([getPrList(), readLedger().catch(() => null)]);
   const items: Submission[] = [];
@@ -164,10 +166,22 @@ export async function submissionsOf(handle: string, profile: Profile | null, lim
     seenId.add(s.id);
     items.push(s);
   };
-  if (list) for (const s of openStates(list, h).values()) add(s);
-  // Accepted: merged pull requests, from the ledger (the latest ones; older ones are on the profile's proof list).
-  const merged = (ledger?.list ?? []).filter((e) => e.handle.toLowerCase() === h).sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, limit);
-  for (const e of merged) add({ state: "accepted", id: e.id, pr: e.pr, url: prUrl(e.pr), at: e.merged_at });
+  const merged = (ledger?.list ?? []).filter((e) => e.handle.toLowerCase() === h).sort((a, b) => b.merged_at.localeCompare(a.merged_at));
+  // The public pending API keeps its bounded, open-first view. The profile counts all known PRs
+  // before pagination, with the ledger taking precedence over a stale open snapshot.
+  const batches = limit === "profile" ? mergedBatches(merged, profile?.solutions) : null;
+  if (list) for (const s of openStates(list, h).values()) {
+    if (!s.pr || !batches?.has(s.pr)) add(s);
+  }
+  for (const e of typeof limit === "number" ? merged.slice(0, limit) : merged) {
+    const ids = batches?.get(e.pr);
+    if (ids) {
+      if (seenPr.has(e.pr)) continue;
+      for (const id of ids) seenId.add(id);
+    }
+    add({ state: "accepted", id: e.id, pr: e.pr, url: prUrl(e.pr), at: e.merged_at,
+      ...(ids && ids.size > 1 ? { targets: [...ids] } : {}) });
+  }
   // The desk's events: verdicts it recorded, and proofs sent whose pull request is not listed yet.
   const recent = Date.now() - 12 * 3600_000;
   for (const e of profile?.events ?? []) {
@@ -179,7 +193,7 @@ export async function submissionsOf(handle: string, profile: Profile | null, lim
     }
   }
   items.sort((a, b) => b.at.localeCompare(a.at));
-  return { list, items: items.slice(0, limit), now: list ? waitEstimate(queueIndex(list).waiting, list) : null };
+  return { list, ledgerAvailable: !!ledger && ledger.version !== "none", items: typeof limit === "number" ? items.slice(0, limit) : items, now: list ? waitEstimate(queueIndex(list).waiting, list) : null };
 }
 
 export const STATE_TEXT: Record<SubmissionState, string> = {

@@ -36,9 +36,6 @@ open OMA.S_oeis_a071286
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a071286.main := by
   intro i
-  have periodic : Function.Periodic (denominatorAt 5) 15 := denominator_period 5
-  have first : ∀ r : Fin 15, denominatorAt 5 r =
-      ([2, 4, 5, 3, 1, 5, 4, 3, 5, 4, 2, 5, 3, 4, 5] : List ℕ)[r.val]! := by decide
-  let r : Fin 15 := ⟨i % 15, Nat.mod_lt _ (by decide)⟩
-  have h := periodic.nsmul (i / 15) r.val
-  simpa [r, nsmul_eq_mul, Nat.mul_comm (i / 15), Nat.mod_add_div] using h.trans (first r)
+  rw [← (show Function.Periodic (denominatorAt 5) 15 from denominator_period 5).map_mod_nat i]
+  exact (by decide : ∀ r : Fin 15, denominatorAt 5 r =
+      ([2, 4, 5, 3, 1, 5, 4, 3, 5, 4, 2, 5, 3, 4, 5] : List ℕ)[r.val]!) ⟨i % 15, Nat.mod_lt _ (by decide)⟩

@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a067016
-import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.SplitIfs
 import Mathlib.Algebra.Ring.Commute
@@ -33,8 +32,5 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a067016.main := by
     ext n
     simp only [map_add, map_sub, coeff_one, coeff_X_pow_mul', coeff_X_pow, coeff_X, ← map_ofNat C,
       coeff_C_mul, coeff_mk, sub_mul, add_mul, one_mul, e, c]
-    rcases Nat.lt_or_ge n 7 with h | h
-    · interval_cases n <;> norm_num
-    · obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' h
-      simp
-      omega
+    rcases n with _|_|_|_|_|_|_|n <;> simp
+    omega

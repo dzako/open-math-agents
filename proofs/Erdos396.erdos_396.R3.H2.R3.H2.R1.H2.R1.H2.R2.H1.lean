@@ -1,4 +1,7 @@
 import OMAReductions.R_Erdos396_erdos_396_R3_H2_R3_H2_R1_H2_R1_H2_R2
+-- adapted from proofs/Erdos396.erdos_396.R3.H2.R1.H2.R2.H3.R2.H3.R2.H1.lean by @faddat
+
+-- Reused from the merged proof file proofs/Erdos396.erdos_396.R3.H2.R3.H2.R1.H2.R1.H2.R2.H1.lean of this repository (Apache 2.0), adapted to this identical step.
 
 open Finset
 
@@ -190,6 +193,22 @@ theorem sq_tele (T B : ℕ) (hB : 1 ≤ B) :
     have := sq_step T M (le_trans hB hBM)
     omega
 
+theorem sq_hsum (T B s : ℕ) (hB : 1 ≤ B) :
+    ∑ p ∈ Ioc B s, (T / p^2) + (s - B) ≤ T / B + s := by
+  by_cases hBs : B ≤ s
+  · have h1 := sq_tele T B hB s hBs
+    have h2 : s - B ≤ s := Nat.sub_le s B
+    generalize (∑ p ∈ Ioc B s, (T / p^2)) = X at *
+    generalize s - B = Y at *
+    generalize T / s = Z at *
+    generalize T / B = W at *
+    omega
+  · rw [Finset.Ioc_eq_empty_of_le (by omega)]
+    simp only [sum_empty]
+    have h3 : s - B = 0 := by omega
+    rw [h3]
+    exact Nat.zero_le _
+
 theorem sq_key (A p i u d : ℕ) (hp : p.Prime) (hcop : Nat.Coprime (p^2) A) (hA : i + 1 ≤ A)
     (hu : p^2 ∣ A*(u+1)-1-i) (hv : p^2 ∣ A*(u+d+1)-1-i) (h : u/p^2 = (u+d)/p^2) : d = 0 := by
   have hq : 0 < p^2 := pow_pos hp.pos 2
@@ -243,20 +262,7 @@ theorem sq_bound (k C B A T : ℕ) (hBA : B ≤ A) (hBk : 2*C*(k+1)+k+2 ≤ B)
     have hsq : p^2 = p*p := sq p
     rw [hs, Nat.le_sqrt]
     omega
-  have hsum : ∑ p ∈ Ioc B s, (T / p^2) + (s - B) ≤ T / B + s := by
-    by_cases hBs : B ≤ s
-    · have h1 := sq_tele T B (by omega) s hBs
-      have h2 : s - B ≤ s := Nat.sub_le s B
-      generalize (∑ p ∈ Ioc B s, (T / p^2)) = X at *
-      generalize s - B = Y at *
-      generalize T / s = Z at *
-      generalize T / B = W at *
-      omega
-    · rw [Finset.Ioc_eq_empty_of_le (by omega)]
-      simp only [sum_empty]
-      have h3 : s - B = 0 := by omega
-      rw [h3]
-      exact Nat.zero_le _
+  have hsum := sq_hsum T B s (by omega)
   have hcard : ((range T).filter (fun u => ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ A*(u+1)-1-i)).card
       ≤ (k+1) * (T / B + s) := by
     calc _ ≤ _ := card_le_card hsub
@@ -290,11 +296,13 @@ theorem sq_bound (k C B A T : ℕ) (hBA : B ≤ A) (hBk : 2*C*(k+1)+k+2 ≤ B)
     _ ≤ T := by nlinarith [h1, h2]
 
 
-theorem f6 : ∀ k : ℕ, 1 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (k + 1), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T := by
+private abbrev sieveProp (m k : ℕ) : Prop :=
+  ∀ C : ℕ, 2 ≤ C → ∃ B₀ : ℕ, ∀ B ≥ max B₀ m, ∃ T₀ : ℕ, ∀ T ≥ T₀,
+    C * ((range T).filter (fun u =>
+      let n := B.factorial ^ (k + 1) * (u + 1) - 1
+      ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T
+
+theorem f6 : ∀ k : ℕ, 1 ≤ k → sieveProp (k + 1) k := by
   intro k _ C _
   refine ⟨2*C*(k+1) + k + 2, fun B hB => ?_⟩
   have hB1 : 2*C*(k+1) + k + 2 ≤ B := le_of_max_le_left hB
@@ -308,88 +316,28 @@ theorem f6 : ∀ k : ℕ, 1 ≤ k → ∀ C : ℕ, 2 ≤ C →
     omega
   exact sq_bound k C B (B.factorial ^ (k+1)) T hBA hB1 hcop hT
 
-theorem f7 : ∀ k : ℕ, 2 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (k + 1), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T :=
-  fun k hk => f6 k (by omega)
+theorem f7 : ∀ k : ℕ, 2 ≤ k → sieveProp (k + 1) k := fun k hk => f6 k (by omega)
 
-theorem f8 : ∀ k : ℕ, 3 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (k + 1), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T :=
-  fun k hk => f6 k (by omega)
+theorem f8 : ∀ k : ℕ, 3 ≤ k → sieveProp (k + 1) k := fun k hk => f6 k (by omega)
 
-theorem f9 : ∀ k : ℕ, 4 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (k + 1), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T :=
-  fun k hk => f6 k (by omega)
+theorem f9 : ∀ k : ℕ, 4 ≤ k → sieveProp (k + 1) k := fun k hk => f6 k (by omega)
 
-theorem f10 : ∀ k : ℕ, 5 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (k + 1), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T :=
-  fun k hk => f6 k (by omega)
+theorem f10 : ∀ k : ℕ, 5 ≤ k → sieveProp (k + 1) k := fun k hk => f6 k (by omega)
 
-theorem f12 : ∀ k : ℕ, 1 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (2 * k), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T := by
+theorem f12 : ∀ k : ℕ, 1 ≤ k → sieveProp (2 * k) k := by
   intro k hk C hC
   obtain ⟨B₀, h⟩ := f6 k (by omega) C hC
   refine ⟨B₀, fun B hB => h B ?_⟩
   have := max_le_iff.mp hB
   exact max_le_iff.mpr ⟨this.1, by omega⟩
 
-theorem f13 : ∀ k : ℕ, 2 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (2 * k), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T := by
-  intro k hk C hC
-  obtain ⟨B₀, h⟩ := f6 k (by omega) C hC
-  refine ⟨B₀, fun B hB => h B ?_⟩
-  have := max_le_iff.mp hB
-  exact max_le_iff.mpr ⟨this.1, by omega⟩
+theorem f13 : ∀ k : ℕ, 2 ≤ k → sieveProp (2 * k) k := fun k hk => f12 k (by omega)
 
-theorem f14 : ∀ k : ℕ, 3 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (2 * k), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T := by
-  intro k hk C hC
-  obtain ⟨B₀, h⟩ := f6 k (by omega) C hC
-  refine ⟨B₀, fun B hB => h B ?_⟩
-  have := max_le_iff.mp hB
-  exact max_le_iff.mpr ⟨this.1, by omega⟩
+theorem f14 : ∀ k : ℕ, 3 ≤ k → sieveProp (2 * k) k := fun k hk => f12 k (by omega)
 
-theorem f15 : ∀ k : ℕ, 4 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (2 * k), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T := by
-  intro k hk C hC
-  obtain ⟨B₀, h⟩ := f6 k (by omega) C hC
-  refine ⟨B₀, fun B hB => h B ?_⟩
-  have := max_le_iff.mp hB
-  exact max_le_iff.mpr ⟨this.1, by omega⟩
+theorem f15 : ∀ k : ℕ, 4 ≤ k → sieveProp (2 * k) k := fun k hk => f12 k (by omega)
 
-theorem f16 : ∀ k : ℕ, 5 ≤ k → ∀ C : ℕ, 2 ≤ C →
-    ∃ B₀ : ℕ, ∀ B ≥ max B₀ (2 * k), ∃ T₀ : ℕ, ∀ T ≥ T₀,
-      C * ((range T).filter (fun u =>
-        let n := B.factorial ^ (k + 1) * (u + 1) - 1
-        ∃ i ≤ k, ∃ p : ℕ, p.Prime ∧ B < p ∧ p ^ 2 ∣ n - i)).card ≤ T := by
-  intro k hk C hC
-  obtain ⟨B₀, h⟩ := f6 k (by omega) C hC
-  refine ⟨B₀, fun B hB => h B ?_⟩
-  have := max_le_iff.mp hB
-  exact max_le_iff.mpr ⟨this.1, by omega⟩
+theorem f16 : ∀ k : ℕ, 5 ≤ k → sieveProp (2 * k) k := fun k hk => f12 k (by omega)
 
 theorem sq_count (k B A T : ℕ) (hBA : B ≤ A) (hBk : k + 2 ≤ B)
     (hcop : ∀ p, p.Prime → B < p → Nat.Coprime p A) :
@@ -412,20 +360,7 @@ theorem sq_count (k B A T : ℕ) (hBA : B ≤ A) (hBk : k + 2 ≤ B)
     have hsq : p^2 = p*p := sq p
     rw [hs, Nat.le_sqrt]
     omega
-  have hsum : ∑ p ∈ Ioc B s, (T / p^2) + (s - B) ≤ T / B + s := by
-    by_cases hBs : B ≤ s
-    · have h1 := sq_tele T B (by omega) s hBs
-      have h2 : s - B ≤ s := Nat.sub_le s B
-      generalize (∑ p ∈ Ioc B s, (T / p^2)) = X at *
-      generalize s - B = Y at *
-      generalize T / s = Z at *
-      generalize T / B = W at *
-      omega
-    · rw [Finset.Ioc_eq_empty_of_le (by omega)]
-      simp only [sum_empty]
-      have h3 : s - B = 0 := by omega
-      rw [h3]
-      exact Nat.zero_le _
+  have hsum := sq_hsum T B s (by omega)
   calc _ ≤ _ := card_le_card hsub
     _ ≤ ∑ i ∈ range (k+1), ∑ p ∈ (Ioc B s).filter Nat.Prime,
           ((range T).filter (fun u => p^2 ∣ A*(u+1)-1-i)).card :=

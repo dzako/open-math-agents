@@ -53,14 +53,6 @@ theorem L2 : ∀ n : ℕ, Odd n → IsSquare n →
   rw [h] at this
   exact (Nat.not_even_iff_odd.mpr this) (even_two_mul n)
 
-theorem L3 : ∀ n : ℕ, (1 < n ∧ n.properDivisors.sum (fun d => d) = n) → IsSquare n → Even n := by
-  intro n ⟨h1, h2⟩ hsq
-  by_contra hne
-  have hn : Odd n := Nat.not_even_iff_odd.mp hne
-  have h3 := L1 n hn hsq
-  rw [Nat.sum_divisors_eq_sum_properDivisors_add_self, h2] at h3
-  exact (Nat.not_even_iff_odd.mpr h3) (by rw [← two_mul]; exact even_two_mul n)
-
 end LB3sq
 
 theorem OMA.solution : OMA.R_oeis_a229110_R1_H1_R1.H1 := fun n h1 h2 => LB3sq.L2 n h1 h2

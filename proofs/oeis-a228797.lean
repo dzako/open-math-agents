@@ -49,14 +49,10 @@ lemma part2 : ∀ n : ℕ, (a (n + 1) : ℝ) = closedForm (n + 1) ∧
     · show (a 3 : ℝ) = closedForm 3
       rw [e3]; unfold closedForm; push_cast; linear_combination (-3 : ℝ) * h2
   | succ k ih =>
-    obtain ⟨h1, h2, h3⟩ := ih
-    refine ⟨h2, h3, ?_⟩
-    have hr := a_rec k
-    have hc := cf_rec k
-    have e : (a (k + 4) : ℝ) = a (k + 3) + 3 * a (k + 2) + a (k + 1) := by
-      rw [hr]; push_cast; ring
-    show (a (k + 4) : ℝ) = closedForm (k + 4)
-    rw [e, h1, h2, h3, hc]
+    refine ⟨ih.2.1, ih.2.2, ?_⟩
+    rw [a_rec]
+    push_cast
+    rw [ih.1, ih.2.1, ih.2.2, cf_rec k]
 end A228797Aux
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a228797.main := by

@@ -2,17 +2,17 @@ import OMAReductions.R_Erdos101_erdos_101_R1_H2_R1_H1_R1_H1_R3_H3_R3
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R1_H1_R1_H1_R3_H3_R3.H3 := by
   intro F
-  have hmono : ∀ {f g : Fin 2 →₀ ℕ}, f ≤ g →
-      f.sum (fun _ e => e) ≤ g.sum (fun _ e => e) := by
-    intro f g hfg
-    classical
-    rw [Finsupp.sum, Finsupp.sum]
-    refine le_trans (Finset.sum_le_sum_of_subset_of_nonneg (Finsupp.support_mono hfg)
-      (fun i _ _ => Nat.zero_le _)) ?_
-    exact Finset.sum_le_sum (fun i _ => (Finsupp.le_def.mp hfg) i)
-  conv_lhs => rw [MvPolynomial.as_sum F]
-  simp only [map_sum]
-  refine MvPolynomial.totalDegree_finsetSum_le fun v hv => ?_
-  rw [MvPolynomial.pderiv_monomial]
-  exact le_trans (MvPolynomial.totalDegree_monomial_le _ _)
-    (le_trans (hmono tsub_le_self) (MvPolynomial.le_totalDegree hv))
+  classical
+  rw [MvPolynomial.totalDegree]
+  apply Finset.sup_le
+  intro m hm
+  rw [MvPolynomial.mem_support_iff, MvPolynomial.coeff_pderiv] at hm
+  have hF : m + Finsupp.single 1 1 ∈ F.support := by
+    rw [MvPolynomial.mem_support_iff]
+    intro h0
+    apply hm
+    rw [h0, zero_mul]
+  have hle : (m.sum fun _ e => e) ≤ (m + Finsupp.single 1 1).sum fun _ e => e := by
+    rw [Finsupp.sum_add_index' (fun _ => rfl) (fun _ _ _ => rfl)]
+    exact Nat.le_add_right _ _
+  exact hle.trans (MvPolynomial.le_totalDegree hF)

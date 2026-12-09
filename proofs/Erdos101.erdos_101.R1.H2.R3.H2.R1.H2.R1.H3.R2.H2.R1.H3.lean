@@ -1,86 +1,74 @@
 import OMAReductions.R_Erdos101_erdos_101_R1_H2_R3_H2_R1_H2_R1_H3_R2_H2_R1
+/- References:
+Open Math Agents contributors, lineRestriction_eval and lineRestriction_degree (2026), https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/Kaplansky.direct_finiteness_conjecture.lean
+-/
 
-/-! Affine restriction bounds univariate degree by the original total degree. -/
+open scoped Classical Affine
+open EuclideanGeometry
 
-open MvPolynomial
-open scoped Polynomial
+namespace CubicLineRestriction
 
-private theorem substitution_degree (f : MvPolynomial (Fin 2) ℝ) (g : Fin 2 → ℝ[X])
-    (hg : ∀ i, (g i).natDegree ≤ 1) :
-    (f.eval₂ Polynomial.C g).natDegree ≤ f.totalDegree := by
-  classical
-  change (eval₂Hom Polynomial.C g f).natDegree ≤ f.totalDegree
-  conv_lhs => rw [f.as_sum, map_sum]
+variable {Q σ : Type*} [Field Q]
+
+noncomputable def lineRestriction (u v : σ → Q) (P : MvPolynomial σ Q) : Polynomial Q :=
+  MvPolynomial.eval₂ Polynomial.C (fun i => Polynomial.C (u i) + Polynomial.C (v i) * Polynomial.X) P
+lemma lineRestriction_eval (u v : σ → Q) (P : MvPolynomial σ Q) (t : Q) :
+    (lineRestriction u v P).eval t = MvPolynomial.eval (fun i => u i + t * v i) P := by
+  unfold lineRestriction
+  induction P using MvPolynomial.induction_on with
+  | C c => simp
+  | add P R hP hR => simp [hP, hR]
+  | mul_X P i hP => simp [hP, mul_comm t]
+lemma lineRestriction_degree (u v : σ → Q) (P : MvPolynomial σ Q) :
+    (lineRestriction u v P).natDegree ≤ P.totalDegree := by
+  rw [lineRestriction, MvPolynomial.eval₂_eq]
   apply Polynomial.natDegree_sum_le_of_forall_le
   intro d hd
-  change ((monomial d (f.coeff d)).eval₂ Polynomial.C g).natDegree ≤ f.totalDegree
-  rw [eval₂_monomial]
-  apply (Polynomial.natDegree_C_mul_le _ _).trans
-  calc
-    (d.prod fun i e => g i ^ e).natDegree ≤ ∑ i ∈ d.support, ((g i) ^ (d i)).natDegree :=
-      Polynomial.natDegree_prod_le _ _
-    _ ≤ d.sum (fun _ e => e) := by
-      apply Finset.sum_le_sum
-      intro i _
-      simpa using Polynomial.natDegree_pow_le_of_le (d i) (hg i)
-    _ ≤ f.totalDegree := le_totalDegree hd
+  apply (Polynomial.natDegree_mul_le).trans
+  simp only [Polynomial.natDegree_C, zero_add]
+  apply (Polynomial.natDegree_prod_le _ _).trans
+  apply le_trans _ (MvPolynomial.le_totalDegree hd)
+  change (∑ i ∈ d.support, _) ≤ ∑ i ∈ d.support, d i
+  apply Finset.sum_le_sum
+  intro i _
+  apply (Polynomial.natDegree_pow_le).trans
+  have hc : (Polynomial.C (u i) + Polynomial.C (v i) * Polynomial.X).natDegree ≤ 1 := by
+    apply (Polynomial.natDegree_add_le _ _).trans
+    simp only [Polynomial.natDegree_C, max_le_iff, zero_le, true_and]
+    simpa using Polynomial.natDegree_C_mul_X_pow_le (v i) 1
+  simpa using Nat.mul_le_mul_left (d i) hc
 
-private noncomputable def line_restriction (f : MvPolynomial (Fin 2) ℝ)
-    (x y : EuclideanSpace ℝ (Fin 2)) : ℝ[X] :=
-  f.eval₂ Polynomial.C (fun i => Polynomial.C (y i - x i) * Polynomial.X + Polynomial.C (x i))
+end CubicLineRestriction
 
-private theorem line_restriction_degree (f : MvPolynomial (Fin 2) ℝ)
-    (x y : EuclideanSpace ℝ (Fin 2)) : (line_restriction f x y).natDegree ≤ f.totalDegree := by
-  unfold line_restriction
-  apply substitution_degree
-  intro i
-  apply (Polynomial.natDegree_add_le _ _).trans
-  refine max_le ?_ (by simp)
-  exact (Polynomial.natDegree_C_mul_le _ _).trans (by simp)
-
-private theorem line_restriction_eval (f : MvPolynomial (Fin 2) ℝ)
-    (x y : EuclideanSpace ℝ (Fin 2)) (t : ℝ) :
-    (line_restriction f x y).eval t = eval (fun i => (AffineMap.lineMap x y t) i) f := by
-  change (Polynomial.evalRingHom t) (f.eval₂ Polynomial.C _) = _
-  rw [eval₂_comp_left]
-  have hC : (Polynomial.evalRingHom t).comp Polynomial.C = RingHom.id ℝ := by
-    ext r
-    simp
-  rw [hC]
-  have heq : (Polynomial.evalRingHom t) ∘
-      (fun i : Fin 2 => Polynomial.C (y i - x i) * Polynomial.X + Polynomial.C (x i)) =
-        fun i => (AffineMap.lineMap x y t) i := by
-    funext i
-    rw [AffineMap.lineMap_apply_module']
-    simp [PiLp.add_apply, PiLp.sub_apply, PiLp.smul_apply, smul_eq_mul]
-    ring
-  rw [heq]
-  rfl
+open CubicLineRestriction
 
 theorem OMA.solution : OMA.R_Erdos101_erdos_101_R1_H2_R3_H2_R1_H2_R1_H3_R2_H2_R1.H3 := by
   classical
-  intro f hf x y _ p₁ p₂ p₃ p₄ hp₁ hp₂ hp₃ hp₄ h12 h13 h14 h23 h24 h34 e₁ e₂ e₃ e₄ q hq
-  obtain ⟨t₁, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hp₁
-  obtain ⟨t₂, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hp₂
-  obtain ⟨t₃, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hp₃
-  obtain ⟨t₄, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hp₄
-  obtain ⟨t, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp hq
-  have different {a b : ℝ} (h : AffineMap.lineMap x y a ≠ AffineMap.lineMap x y b) : a ≠ b :=
-    fun heq => h (congrArg (fun s : ℝ => AffineMap.lineMap x y s) heq)
-  let roots : Finset ℝ := {t₁, t₂, t₃, t₄}
-  have hcard : roots.card = 4 := by
-    simp [roots, Finset.card_insert_of_notMem, different h12, different h13, different h14,
-      different h23, different h24, different h34]
-  have hz : line_restriction f x y = 0 := by
-    apply Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero' _ roots
-    · intro r hr
-      simp only [roots, Finset.mem_insert, Finset.mem_singleton] at hr
-      rw [line_restriction_eval]
-      rcases hr with rfl | rfl | rfl | rfl
-      · exact e₁
-      · exact e₂
-      · exact e₃
-      · exact e₄
-    · rw [hcard]
-      exact ((line_restriction_degree f x y).trans hf).trans_lt (by decide : 3 < 4)
-  rw [← line_restriction_eval, hz, Polynomial.eval_zero]
+  intro f hf x y _ p₁ p₂ p₃ p₄ l₁ l₂ l₃ l₄ h12 h13 h14 h23 h24 h34 z₁ z₂ z₃ z₄ q lq
+  obtain ⟨a, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp l₁
+  obtain ⟨b, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp l₂
+  obtain ⟨c, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp l₃
+  obtain ⟨d, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp l₄
+  obtain ⟨t, rfl⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp lq
+  let g := lineRestriction (fun i => x i) (fun i => y i - x i) f
+  have heval (s : ℝ) : g.eval s =
+      MvPolynomial.eval (fun i => (AffineMap.lineMap x y s) i) f := by
+    dsimp only [g]
+    rw [lineRestriction_eval, AffineMap.lineMap_apply]
+    simp [vsub_eq_sub, vadd_eq_add, PiLp.add_apply, PiLp.sub_apply, PiLp.smul_apply, add_comm]
+  have hdeg := (lineRestriction_degree (fun i => x i) (fun i => y i - x i) f).trans hf
+  change g.natDegree ≤ 3 at hdeg
+  have hab : a ≠ b := fun h => h12 (congrArg _ h)
+  have hac : a ≠ c := fun h => h13 (congrArg _ h)
+  have had : a ≠ d := fun h => h14 (congrArg _ h)
+  have hbc : b ≠ c := fun h => h23 (congrArg _ h)
+  have hbd : b ≠ d := fun h => h24 (congrArg _ h)
+  have hcd : c ≠ d := fun h => h34 (congrArg _ h)
+  have hg : g = 0 := by
+    apply g.eq_zero_of_natDegree_lt_card_of_eval_eq_zero' {a, b, c, d}
+    · intro s hs
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hs
+      rw [heval]
+      rcases hs with h | h | h | h <;> subst s <;> assumption
+    · simpa [hab, hac, had, hbc, hbd, hcd] using (Nat.lt_succ_of_le hdeg)
+  rw [← heval, hg, Polynomial.eval_zero]

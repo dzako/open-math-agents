@@ -10,7 +10,7 @@ The second starts with a factor of `3^19 + 1`.
 namespace OMA.Erdos1052Residue409
 
 -- The Lucas checker is adapted from the reduction of the repeated-5 branch
--- by @7fff-zip, Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H2.R1.H3.R2.H1.R1.H2.R1.
+-- by another contributor, Erdos1052.erdos_1052.R1.H2.R1.H1.R1.H2.R1.H3.R2.H1.R1.H2.R1.
 set_option maxRecDepth 20000 in
 private theorem prime_of_cert (p a : ℕ) (L : List ℕ) :
     let power := Nat.binaryRec (motive := fun _ => ℕ) (1 % p)
@@ -57,37 +57,13 @@ private theorem prime_of_cert (p a : ℕ) (L : List ℕ) :
     have hmod := (ZMod.natCast_eq_natCast_iff' _ _ _).mp hcast
     exact hall q hx (by simpa only [Nat.mod_eq_of_lt (power_lt _), Nat.mod_eq_of_lt hp] using hmod)
 
-set_option maxRecDepth 20000 in
-private theorem prime_594023 : Nat.Prime 594023 := by
-  refine prime_of_cert 594023 5 [2, 11, 13, 31, 67] (by decide) ?_
-  intro q hq
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl <;>
-    first | norm_num
+private theorem prime_594023 : Nat.Prime 594023 := by norm_num
 
-set_option maxRecDepth 20000 in
-private theorem prime_52859 : Nat.Prime 52859 := by
-  refine prime_of_cert 52859 6 [2, 13, 19, 107] (by decide) ?_
-  intro q hq
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl <;>
-    first | norm_num
+private theorem prime_52859 : Nat.Prime 52859 := by norm_num
 
-set_option maxRecDepth 20000 in
-private theorem prime_153701 : Nat.Prime 153701 := by
-  refine prime_of_cert 153701 3 [2, 2, 5, 5, 29, 53] (by decide) ?_
-  intro q hq
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;>
-    first | norm_num
+private theorem prime_153701 : Nat.Prime 153701 := by norm_num
 
-set_option maxRecDepth 20000 in
-private theorem prime_31267 : Nat.Prime 31267 := by
-  refine prime_of_cert 31267 2 [2, 3, 3, 3, 3, 193] (by decide) ?_
-  intro q hq
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;>
-    first | norm_num
+private theorem prime_31267 : Nat.Prime 31267 := by norm_num
 
 set_option maxRecDepth 20000 in
 private theorem prime_29390981 : Nat.Prime 29390981 := by
@@ -113,13 +89,7 @@ private theorem prime_176596029450915408652219208387 : Nat.Prime 176596029450915
   rcases hq with rfl | rfl | rfl | rfl | rfl <;>
     first | exact prime_594023 | exact prime_477572942758053959 | norm_num
 
-set_option maxRecDepth 20000 in
-private theorem prime_729301 : Nat.Prime 729301 := by
-  refine prime_of_cert 729301 7 [2, 2, 3, 5, 5, 11, 13, 17] (by decide) ?_
-  intro q hq
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    first | norm_num
+private theorem prime_729301 : Nat.Prime 729301 := by norm_num
 
 set_option maxRecDepth 20000 in
 private theorem prime_55624103 : Nat.Prime 55624103 := by
@@ -129,13 +99,7 @@ private theorem prime_55624103 : Nat.Prime 55624103 := by
   rcases hq with rfl | rfl | rfl | rfl | rfl <;>
     first | norm_num
 
-set_option maxRecDepth 20000 in
-private theorem prime_76757 : Nat.Prime 76757 := by
-  refine prime_of_cert 76757 2 [2, 2, 31, 619] (by decide) ?_
-  intro q hq
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl <;>
-    first | norm_num
+private theorem prime_76757 : Nat.Prime 76757 := by norm_num
 
 set_option maxRecDepth 20000 in
 private theorem prime_1303947917 : Nat.Prime 1303947917 := by
@@ -169,13 +133,7 @@ private theorem prime_4905445262525428018117200233 : Nat.Prime 49054452625254280
   rcases hq with rfl | rfl | rfl | rfl | rfl <;>
     first | exact prime_26660028600681674011506523 | norm_num
 
-set_option maxRecDepth 20000 in
-private theorem prime_101917 : Nat.Prime 101917 := by
-  refine prime_of_cert 101917 5 [2, 2, 3, 3, 19, 149] (by decide) ?_
-  intro q hq
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hq
-  rcases hq with rfl | rfl | rfl | rfl | rfl | rfl <;>
-    first | norm_num
+private theorem prime_101917 : Nat.Prime 101917 := by norm_num
 
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1
   (facts prime_dvd_prime_pow kernel_balance_one one_add_pow_dvd_of_odd_mul)

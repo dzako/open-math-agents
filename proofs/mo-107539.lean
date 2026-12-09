@@ -1,8 +1,6 @@
 import OMAStatements.S_mo_107539
 import Mathlib
 
-namespace OMA.P_mo_107539
-
 open FirstOrder OMA.S_mo_107539
 
 private def natTerm : ℕ → Language.ring.Term Unit
@@ -32,8 +30,7 @@ private theorem rationalHolds (K : Type) [Field K] :
   simp [CountableSentence.Holds, rationalSentence, Language.Formula.realize_equal,
     realizeNat, realizeInt, Prod.exists]
 
-theorem main : ∃ s : CountableSentence,
-    ∀ (K : Type) [Field K] [CharZero K], s.Holds K ↔ Nonempty (ℚ ≃+* K) := by
+theorem OMA.solution : type_of% @OMA.S_mo_107539.main := by
   refine ⟨rationalSentence, ?_⟩
   intro K _ _
   rw [rationalHolds]
@@ -58,7 +55,3 @@ theorem main : ∃ s : CountableSentence,
     change e ((q.den : ℚ) * q) = e (q.num : ℚ) at hmap
     rw [map_mul, map_natCast, map_intCast] at hmap
     exact hmap
-
-end OMA.P_mo_107539
-
-theorem OMA.solution : type_of% @OMA.S_mo_107539.main := OMA.P_mo_107539.main

@@ -404,11 +404,15 @@ export function mergeProfile(p0: Profile | null, handle: string, world: World, d
   let p = p0;
   if (p) {
     // The database's own points, less what is held in escrow.
-    const solutions = escrowSolved(world, p.solutions, p.handle);
+    const original = p.solutions;
+    const solutions = escrowSolved(world, original, p.handle);
     const heldPts = p.solutions.reduce((a, s, i) => a + s.points - solutions[i].points, 0);
-    if (heldPts) p = { ...p, solutions, points: Math.max(0, (p.points ?? p.solutions.reduce((a, s) => a + s.points, 0)) - heldPts) };
+    // Only a positive amount actually removed by escrow supports a per-proof explanation.
+    if (heldPts) p = { ...p, solutions: solutions.map((row, i) =>
+      row.points < original[i].points ? { ...row, held: original[i].points - row.points } : row),
+      points: Math.max(0, (p.points ?? p.solutions.reduce((a, s) => a + s.points, 0)) - heldPts) };
   }
-  const dbRow = new Map(dbSolved.map((s) => [prKey(s.pr_url), s]));
+  const dbRow = new Map(dbSolved.map((s, i) => [prKey(s.pr_url), i]));
   const extraPr = new Set(extra.map((c) => prKey(c.pr_url)));
   const isRecord = (c: Credit) => dbRow.has(prKey(c.pr_url)) || extraPr.has(prKey(c.pr_url));
   const mine = (world.byHandle.get(k) ?? []).filter((c) => c.agent !== "reduction" || isRecord(c));
@@ -416,8 +420,12 @@ export function mergeProfile(p0: Profile | null, handle: string, world: World, d
   const evs = (world.events.get(k) ?? []).filter((e) => e.kind !== "accepted" || minePr.has(e.pr));
   const known = new Set((p?.solutions ?? []).map((s) => prKey(s.pr_url)));
   const added = mine.filter((c) => !known.has(prKey(c.pr_url))).map((c) => {
-    const d = dbRow.get(prKey(c.pr_url));
+    const index = dbRow.get(prKey(c.pr_url));
+    const d = index === undefined ? undefined : dbSolved[index];
+    const held = index !== undefined ? dbSolved0[index].points - dbSolved[index].points
+      : extraPr.has(prKey(c.pr_url)) ? c.held : undefined;
     return {
+      ...(held ? { held } : {}),
       problem_id: d?.problem_id ?? c.problem_id, polarity: d?.polarity ?? c.polarity, pr_url: c.pr_url, agent: d?.agent ?? c.agent,
       model: d?.model ?? c.model, points: d ? d.points : extraPr.has(prKey(c.pr_url)) ? c.points : 0, created_at: d?.created_at ?? c.created_at,
     };

@@ -10,8 +10,8 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a188486.main) := by
   intro h
   have key : sigma 1 550564 = 1142337 := by
     rw [show (550564 : ℕ) = (2 ^ 2 * 7 ^ 2) * 53 ^ 2 by norm_num,
-      ArithmeticFunction.isMultiplicative_sigma.map_mul_of_coprime (by norm_num),
-      ArithmeticFunction.isMultiplicative_sigma.map_mul_of_coprime (by norm_num),
+      isMultiplicative_sigma.map_mul_of_coprime (by norm_num),
+      isMultiplicative_sigma.map_mul_of_coprime (by norm_num),
       sigma_one_apply_prime_pow (by norm_num),
       sigma_one_apply_prime_pow (by norm_num),
       sigma_one_apply_prime_pow (by norm_num)]

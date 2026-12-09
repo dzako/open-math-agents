@@ -7,19 +7,15 @@ theorem OMA.solution : type_of% @OMA.S_mo_70174.main := by
   have hx : ρ.map Prod.fst = μ := by
     apply ext_of_generate_finite S eS hS
     · intro s hs
-      have h : MeasurableSet s := eS.symm ▸ MeasurableSpace.measurableSet_generateFrom hs
-      rw [Measure.map_apply measurable_fst h]
-      exact ha s hs
-    · rw [Measure.map_apply measurable_fst MeasurableSet.univ, Set.preimage_univ]
-      exact hr
+      have h := eS.symm ▸ MeasurableSpace.measurableSet_generateFrom hs
+      rw [Measure.map_apply measurable_fst h, ha s hs]
+    · rw [Measure.map_apply measurable_fst MeasurableSet.univ, preimage_univ, hr]
   have hy : ρ.map Prod.snd = ν := by
     apply ext_of_generate_finite T eT hT
     · intro s hs
-      have h : MeasurableSet s := eT.symm ▸ MeasurableSpace.measurableSet_generateFrom hs
-      rw [Measure.map_apply measurable_snd h]
-      exact hb s hs
-    · rw [Measure.map_apply measurable_snd MeasurableSet.univ, Set.preimage_univ]
-      exact hr.trans hm
+      have h := eT.symm ▸ MeasurableSpace.measurableSet_generateFrom hs
+      rw [Measure.map_apply measurable_snd h, hb s hs]
+    · rw [Measure.map_apply measurable_snd MeasurableSet.univ, preimage_univ, hr, hm]
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro s hs
     rw [← hx, Measure.map_apply measurable_fst hs]

@@ -46,14 +46,10 @@ lemma part2 : ∀ n : ℕ, (a (n + 2) : ℝ) = closedForm (n + 2) ∧
     · linear_combination Real.sqrt 13 * h13
     · linear_combination 2 * Real.sqrt 13 * h13
   | succ k ih =>
-    obtain ⟨h2, h3⟩ := ih
-    refine ⟨h3, ?_⟩
-    have hr := a_rec k
-    have hc := cf_rec (k + 2)
-    have e : (a (k + 4) : ℝ) = 5 * a (k + 3) - 3 * a (k + 2) := by
-      rw [hr]; push_cast; ring
-    show (a (k + 4) : ℝ) = closedForm (k + 2 + 2)
-    rw [e, h2, h3, hc]
+    refine ⟨ih.2, ?_⟩
+    rw [a_rec]
+    push_cast
+    rw [ih.1, ih.2, cf_rec (k + 2)]
 end A228791Aux
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a228791.main := by

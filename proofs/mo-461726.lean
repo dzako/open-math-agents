@@ -139,16 +139,6 @@ theorem side_check : ∀ a b c d : Fin 8, a ≠ b → c ≠ d → a ≠ c → a 
 
 /-! ### Controls -/
 
-theorem control_orient : orientZ (pts 0) (pts 1) (pts 2) = 473 := by decide +kernel
-
-/-- The same-side test has teeth: the edges `0 2` (class 1) and `3 4` (class 0) cross, and
-the test rejects them. -/
-theorem control_cross :
-    ¬ (0 < orientZ (pts 0) (pts 2) (pts 3) * orientZ (pts 0) (pts 2) (pts 4) ∨
-      0 < orientZ (pts 3) (pts 4) (pts 0) * orientZ (pts 3) (pts 4) (pts 2)) := by decide +kernel
-
-theorem control_classes : col 0 2 = 1 ∧ col 3 4 = 0 := by decide +kernel
-
 /-! ### The graphs of the five classes -/
 
 def G (k : Fin 5) : SimpleGraph (Fin 8) := SimpleGraph.fromRel (fun i j => col i j = k)
@@ -263,62 +253,6 @@ theorem star_ok (k : Fin 5) : IsStarForest (G k) := by
     exact h x hx.1.symm (hx.2.trans huw.2.symm)
 
 /-! ### Controls on the definitions of the statement -/
-
-/-- Converse of `star_of_leaf`: in a star forest every edge has an endpoint whose only neighbour
-is the other endpoint. So `IsStarForest` is exactly the condition that every edge has a pendant
-endpoint. -/
-theorem leaf_of_star (H : SimpleGraph (Fin 8)) (hH : IsStarForest H) (u w : Fin 8)
-    (huw : H.Adj u w) :
-    (∀ x, H.Adj u x → x = w) ∨ (∀ x, H.Adj w x → x = u) := by
-  obtain ⟨c, _, hall⟩ := hH (H.connectedComponentMk u)
-  have hu : u ∈ (H.connectedComponentMk u).supp := rfl
-  have hw : w ∈ (H.connectedComponentMk u).supp :=
-    (SimpleGraph.ConnectedComponent.mem_supp_iff _ _).2
-      (SimpleGraph.ConnectedComponent.eq.2 huw.symm.reachable)
-  have hne : u ≠ w := huw.ne
-  rcases hall u hu w hw huw with h | h
-  · right
-    intro x hx
-    have hxs : x ∈ (H.connectedComponentMk u).supp :=
-      (SimpleGraph.ConnectedComponent.mem_supp_congr_adj _ hx).1 hw
-    rcases hall w hw x hxs hx with h' | h'
-    · exact absurd (h'.trans h.symm) hne.symm
-    · exact h'.trans h.symm
-  · left
-    intro x hx
-    have hxs : x ∈ (H.connectedComponentMk u).supp :=
-      (SimpleGraph.ConnectedComponent.mem_supp_congr_adj _ hx).1 hu
-    rcases hall u hu x hxs hx with h' | h'
-    · exact absurd (h'.trans h.symm) hne
-    · exact h'.trans h.symm
-
-/-- Control: the path `0 - 1 - 2 - 3` is not a star forest. -/
-theorem control_path_not_star :
-    ¬ IsStarForest (SimpleGraph.fromRel (fun i j : Fin 8 => i.val + 1 = j.val ∧ j.val ≤ 3)) := by
-  intro h
-  rcases leaf_of_star _ h 1 2 (by rw [SimpleGraph.fromRel_adj]; decide) with h1 | h2
-  · have h3 := h1 0 (by rw [SimpleGraph.fromRel_adj]; decide)
-    exact absurd h3 (by decide)
-  · have h3 := h2 3 (by rw [SimpleGraph.fromRel_adj]; decide)
-    exact absurd h3 (by decide)
-
-/-- Control: the crossing edges `0 2` and `3 4` of the witness meet at the point
-`(959/25, 442/25)`, so their segments are not disjoint. This is why they lie in different
-classes. -/
-theorem control_cross_real :
-    ¬ Disjoint (segment ℝ (pt 0) (pt 2)) (segment ℝ (pt 3) (pt 4)) := by
-  have p0 : pt 0 = (49, 9) := by simp [pt, ip, pts, ptsL]
-  have p2 : pt 2 = (11, 40) := by simp [pt, ip, pts, ptsL]
-  have p3 : pt 3 = (54, 0) := by simp [pt, ip, pts, ptsL]
-  have p4 : pt 4 = (31, 26) := by simp [pt, ip, pts, ptsL]
-  rw [Set.not_disjoint_iff]
-  refine ⟨((959 / 25 : ℝ), (442 / 25 : ℝ)),
-    ⟨18 / 25, 7 / 25, by norm_num, by norm_num, by norm_num, ?_⟩,
-    ⟨8 / 25, 17 / 25, by norm_num, by norm_num, by norm_num, ?_⟩⟩
-  · rw [p0, p2]
-    ext <;> simp <;> norm_num
-  · rw [p3, p4]
-    ext <;> simp <;> norm_num
 
 end OMA.P_mo_461726
 

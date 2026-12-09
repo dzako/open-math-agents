@@ -32,11 +32,8 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_308460.main) := by
   have hd : deriv (fun x : ℝ => 1 + x ^ 2) = fun x => 2 * x := by
     funext x
     simpa using ((hasDerivAt_const x (1 : ℝ)).add ((hasDerivAt_id x).pow 2)).deriv
-  have hd2 := he.deriv.deriv.eq_of_nhds
-  rw [hd] at hd2
+  have hd2 : deriv (deriv a) 0 = 2 := by simpa [hd] using he.deriv.deriv.eq_of_nhds
   have hc := h a ha hp hl (0, 0)
-  have hd3 : deriv (fun x : ℝ => 2 * x) 0 = 2 := by simpa using ((hasDerivAt_id (0 : ℝ)).const_mul 2).deriv
-  rw [hd3] at hd2
   change -deriv (deriv a) 0 / a 0 = 0 at hc
   rw [hd2] at hc
-  exact (div_ne_zero (by norm_num : -(2 : ℝ) ≠ 0) (hp 0).ne') hc
+  exact (div_ne_zero (by norm_num) (hp 0).ne') hc

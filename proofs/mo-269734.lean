@@ -8,7 +8,7 @@ private theorem radius_zero (u : OMA.S_mo_269734.Plane) : OMA.S_mo_269734.radius
   · intro h
     have hs := radius_sq u
     rw [h] at hs
-    apply Prod.ext <;> change _ = (0 : ℝ) <;> nlinarith [sq_nonneg u.1, sq_nonneg u.2]
+    ext <;> change _ = (0 : ℝ) <;> nlinarith [sq_nonneg u.1, sq_nonneg u.2]
   · rintro rfl
     simp [OMA.S_mo_269734.radius]
 private theorem gap_eq (a b c : OMA.S_mo_269734.Plane → ℝ) (r : OMA.S_mo_269734.Plane) :
@@ -35,18 +35,14 @@ theorem OMA.solution : type_of% @OMA.S_mo_269734.main := by
   · intro p D hz hd v hv
     constructor
     · have hn : D v ≠ 0 := by simpa using hv
-      exact lt_of_le_of_ne (Real.sqrt_nonneg _) (Ne.symm (fun h => hn ((radius_zero _).mp h)))
+      exact (Real.sqrt_nonneg _).lt_of_ne fun h => hn ((radius_zero _).mp h.symm)
     · let line := fun t : ℝ => p + t • v
       have hl : HasDerivAt line v 0 := by simpa [line] using (((hasDerivAt_id (0 : ℝ)).smul_const v).const_add p)
       have hp : line 0 = p := by simp [line]
-      have hd' := hd
-      rw [← hp] at hd'
-      have h := hasDerivAt_iff_tendsto_slope_zero.mp (hd'.comp_hasDerivAt 0 hl)
-      simp only [Function.comp_apply, zero_add, hp, hz, sub_zero, ContinuousLinearEquiv.coe_coe] at h
-      have hc : Continuous OMA.S_mo_269734.radius := by
-        unfold OMA.S_mo_269734.radius
-        fun_prop
-      apply (hc.continuousAt.tendsto.comp h).congr'
+      rw [← hp] at hd
+      have h := hasDerivAt_iff_tendsto_slope_zero.mp (hd.comp_hasDerivAt 0 hl)
+      simp [hp, hz] at h
+      apply ((by unfold OMA.S_mo_269734.radius; fun_prop : Continuous OMA.S_mo_269734.radius).continuousAt.tendsto.comp h).congr'
       filter_upwards with t
       rw [gap_eq]
       change Real.sqrt ((t⁻¹ * _)^2 + (t⁻¹ * _)^2) = Real.sqrt (_^2 + _^2) / |t|

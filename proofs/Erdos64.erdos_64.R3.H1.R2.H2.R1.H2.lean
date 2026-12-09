@@ -200,33 +200,6 @@ theorem exists_even_pairs_on {L R : Type*} [Fintype L] [Fintype R]
     rw [root, hCard] at hEval
     exact degree_zero_or_at_least_three _ hEval.symm
 
-/-- At equal color-class sizes, at most one left vertex needs exemption. -/
-theorem exists_even_pairs_away_from {L R : Type*} [Fintype L] [Fintype R]
-    (triples : R → Fin 3 ↪ L) (a : L) (balance : Fintype.card L ≤ Fintype.card R) :
-    ∃ pairs : R → Finset L, (∃ r, (pairs r).Nonempty) ∧
-      (∀ r, pairs r ⊆ univ.image (triples r)) ∧
-      (∀ r, (pairs r).Nonempty → (pairs r).card = 2) ∧
-      ∀ l ≠ a, let d := (univ.filter (fun r => l ∈ pairs r)).card; d = 0 ∨ 3 ≤ d := by
-  classical
-  have smaller : ((univ : Finset L).erase a).card < Fintype.card R := by
-    rw [card_erase_of_mem (mem_univ a), card_univ]
-    have pos : 0 < Fintype.card L := Fintype.card_pos_iff.mpr ⟨a⟩
-    omega
-  obtain ⟨pairs, nonempty, subset, size, degree⟩ := exists_even_pairs_on triples _ smaller
-  exact ⟨pairs, nonempty, subset, size, fun l h => degree l (mem_erase.mpr ⟨h, mem_univ _⟩)⟩
-
-/-- With strictly more right triples, all used left vertices have degree at
-least three. -/
-theorem exists_even_pairs {L R : Type*} [Fintype L] [Fintype R]
-    (triples : R → Fin 3 ↪ L) (strict : Fintype.card L < Fintype.card R) :
-    ∃ pairs : R → Finset L, (∃ r, (pairs r).Nonempty) ∧
-      (∀ r, pairs r ⊆ univ.image (triples r)) ∧
-      (∀ r, (pairs r).Nonempty → (pairs r).card = 2) ∧
-      ∀ l, let d := (univ.filter (fun r => l ∈ pairs r)).card; d = 0 ∨ 3 ≤ d := by
-  obtain ⟨pairs, nonempty, subset, size, degree⟩ :=
-    exists_even_pairs_on triples univ (card_univ.trans_lt strict)
-  exact ⟨pairs, nonempty, subset, size, fun l => degree l (mem_univ _)⟩
-
 end Erdos64Polynomial
 
 /-
@@ -472,75 +445,6 @@ open Finset SimpleGraph
 open scoped Classical
 universe u v w
 
-/-- Select pairs from a family of neighborhoods. Two deficient suppliers
-may share one artificial third neighbor when there is an extra supplier. -/
-theorem select_marked_pairs {L R : Type*} [Fintype L] [Fintype R]
-    (N : R → Finset L) (D : Finset R) (a : L)
-    (two : ∀ r, 2 ≤ (N r).card) (ordinary : ∀ r ∉ D, 3 ≤ (N r).card)
-    (count : D.card ≤ 2)
-    (room : Fintype.card L < Fintype.card R ∨ (D = ∅ ∧ Fintype.card L ≤ Fintype.card R)) :
-    ∃ pairs : R → Finset L, (∃ r, (pairs r).Nonempty) ∧
-      (∀ r, pairs r ⊆ N r) ∧ (∀ r, (pairs r).Nonempty → (pairs r).card = 2) ∧
-      ∀ l ≠ a, let d := (univ.filter (fun r => l ∈ pairs r)).card; d = 0 ∨ 3 ≤ d := by
-  classical
-  let : DecidableEq (Option L) := Classical.decEq _
-  let padded (r : R) : Finset (Option L) :=
-    if r ∈ D then insert none ((N r).map Function.Embedding.some) else (N r).map Function.Embedding.some
-  have cap (r : R) : 3 ≤ (padded r).card := by
-    by_cases hr : r ∈ D
-    · simpa [padded, hr] using Nat.succ_le_succ (two r)
-    · simpa [padded, hr] using ordinary r hr
-  have choices (r : R) : ∃ e : Fin 3 ↪ Option L, ∀ i, e i ∈ padded r := by
-    obtain ⟨T, sub, sz⟩ := exists_subset_card_eq (cap r)
-    let e := (Fintype.equivFinOfCardEq ((Fintype.card_coe T).trans sz)).symm
-    exact ⟨e.toEmbedding.trans (Function.Embedding.subtype _), fun i => sub (e i).prop⟩
-  choose tri allowed using choices
-  let T := if D = ∅ then ((univ : Finset (Option L)).erase (some a)).erase none
-    else (univ : Finset (Option L)).erase (some a)
-  have enough : T.card < Fintype.card R := by
-    have pos : 0 < Fintype.card L := Fintype.card_pos_iff.mpr ⟨a⟩
-    by_cases hd : D = ∅
-    · have h := room.elim Nat.le_of_lt And.right
-      simp [T, hd, card_erase_of_mem, Fintype.card_option]; omega
-    · have h := room.resolve_right (fun h => hd h.1)
-      simpa [T, hd, card_erase_of_mem] using h
-  obtain ⟨P, nonempty, within, shape, degrees⟩ := Erdos64Polynomial.exists_even_pairs_on tri T enough
-  have inside {r : R} {z : Option L} (h : z ∈ P r) : z ∈ padded r := by
-    obtain ⟨i, _, eq⟩ := mem_image.mp (within r h)
-    exact eq ▸ allowed r i
-  have none_only {r : R} (h : none ∈ P r) : r ∈ D := by
-    by_contra hr
-    simpa [padded, hr] using inside h
-  have absent (r : R) : none ∉ P r := by
-    intro h
-    have hr := none_only h
-    have nd : D ≠ ∅ := nonempty_iff_ne_empty.mp ⟨r, hr⟩
-    have mask : none ∈ T := by simp [T, nd]
-    have upper : (univ.filter (fun r => none ∈ P r)).card ≤ 2 :=
-      (card_le_card (fun r h => none_only (mem_filter.mp h).2)).trans count
-    have positive : 0 < (univ.filter (fun r => none ∈ P r)).card :=
-      card_pos.mpr ⟨r, mem_filter.mpr ⟨mem_univ _, h⟩⟩
-    have flag := degrees none mask
-    dsimp only at flag
-    omega
-  let pairs (r : R) := (P r).eraseNone
-  have sz (r : R) : (pairs r).card = (P r).card := card_eraseNone_of_not_mem (absent r)
-  refine ⟨pairs, ?_, ?_, ?_, ?_⟩
-  · obtain ⟨r, h⟩ := nonempty
-    exact ⟨r, card_pos.mp ((sz r).symm ▸ card_pos.mpr h)⟩
-  · intro r x h
-    have hx := inside (mem_eraseNone.mp h)
-    by_cases hr : r ∈ D <;> simpa [padded, hr] using hx
-  · intro r hr
-    rw [sz]
-    exact shape r (card_pos.mp (sz r ▸ card_pos.mpr hr))
-  · intro l diff
-    have hl : some l ∈ T := by by_cases hd : D = ∅ <;> simp [T, hd, diff]
-    have eq : (univ.filter (fun r => l ∈ pairs r)) = univ.filter (fun r => some l ∈ P r) := by
-      ext r; simp only [pairs, mem_filter, mem_univ, mem_eraseNone, true_and]
-    rw [eq]
-    exact degrees (some l) hl
-
 private theorem degree_remove_vertex {X : Type u} [Fintype X] (Q : SimpleGraph X)
     [DecidableRel Q.Adj] (a : X) (x : {y : X // y ≠ a}) :
     (Q.induce {y | y ≠ a}).degree x = if Q.Adj x.val a then Q.degree x.val - 1 else Q.degree x.val := by
@@ -665,150 +569,6 @@ theorem project_to_21 {V L R : Type u} [Fintype V] [Fintype L] [Fintype R]
   exact ⟨U, inferInstance, H, b, by omega, atMark, away,
     fun m hm h => lift m hm (h.trans (SimpleGraph.Embedding.induce U).isContained)⟩
 
-/-- Truncate the supplier class before applying pair selection. -/
-private theorem choose_suppliers {V L R : Type u} [Fintype V] [Fintype L] [Fintype R]
-    (G : SimpleGraph V) (front : L ↪ V) (back : R ↪ V) (apart : ∀ l r, front l ≠ back r)
-    (small : Fintype.card L + Fintype.card R ≤ 64)
-    (balance : Fintype.card L ≤ Fintype.card R)
-    (a : L) (N : R → Finset L) (D : Finset R)
-    (two : ∀ r, 2 ≤ (N r).card) (ordinary : ∀ r ∉ D, 3 ≤ (N r).card)
-    (count : D.card ≤ 2) (room : Fintype.card L < Fintype.card R ∨ D = ∅)
-    (adj : ∀ r l, l ∈ N r → G.Adj (front l) (back r)) (no4 : ¬cycleGraph 4 ⊑ G) :
-    ∃ (W : Type u) (_ : Fintype W) (H : SimpleGraph W) (z : W),
-      Fintype.card W ≤ 21 ∧ 2 ≤ H.degree z ∧ (∀ w ≠ z, 3 ≤ H.degree w) ∧
-      ∀ m, 3 ≤ m → cycleGraph m ⊑ H → cycleGraph (2*m) ⊑ G := by
-  classical
-  let k := min (Fintype.card L + 1) (Fintype.card R)
-  obtain ⟨U, _, size⟩ := exists_subset_card_eq (s := (univ : Finset R)) (n := k)
-    (by rw [card_univ]; exact min_le_right ..)
-  have hU := (Fintype.card_coe U).trans size
-  let D' : Finset U := univ.filter (fun r => r.val ∈ D)
-  have hD : D'.card ≤ D.card := by
-    apply card_le_card_of_injOn (fun r : U => r.val)
-    · exact fun r h => (mem_filter.mp h).2
-    · exact fun _ _ _ _ eq => Subtype.ext eq
-  have enough : Fintype.card L < Fintype.card U ∨ (D' = ∅ ∧ Fintype.card L ≤ Fintype.card U) := by
-    rcases room with h | hd
-    · left; simp [hU, k, Nat.succ_le_of_lt h]
-    · right
-      refine ⟨by simp [D', hd], ?_⟩
-      dsimp [k] at hU; omega
-  obtain ⟨P, ne, sub, shape, degrees⟩ := select_marked_pairs
-    (fun r : U => N r.val) D' a (fun r => two r.val)
-    (fun r hr => ordinary r.val (fun h => hr (mem_filter.mpr ⟨mem_univ _, h⟩)))
-    (hD.trans count) enough
-  have cap : Fintype.card U ≤ 32 := by dsimp [k] at hU; omega
-  exact project_to_21 G front ((Function.Embedding.subtype _).trans back)
-    (fun l r => apart l r.val) cap a P ne (fun r l h => adj r.val l (sub r h)) shape degrees no4
-
-/-- A square-free bipartite graph on at most 64 vertices, with at most two degree-two
-vertices in one color, has a projection on at most 21 vertices with at most one degree-two
-vertex. All cycles in the projection double in the original graph. -/
-theorem marked_projection_64 {V : Type u} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
-    (s t : V) (C : G.Coloring Bool) (small : Fintype.card V ≤ 64)
-    (ds : 2 ≤ G.degree s) (dt : 2 ≤ G.degree t)
-    (ordinary : ∀ v, v ≠ s → v ≠ t → 3 ≤ G.degree v)
-    (same : C s = C t) (no4 : ¬cycleGraph 4 ⊑ G) :
-    ∃ (W : Type u) (_ : Fintype W) (H : SimpleGraph W) (z : W),
-      Fintype.card W ≤ 21 ∧ 2 ≤ H.degree z ∧ (∀ w ≠ z, 3 ≤ H.degree w) ∧
-      ∀ m, 3 ≤ m → cycleGraph m ⊑ H → cycleGraph (2*m) ⊑ G := by
-  classical
-  let V₀ (b : Bool) := {v : V // C v ≠ b}
-  let V₁ (b : Bool) := {v : V // C v = b}
-  have go (b : Bool) (balance : Fintype.card (V₀ b) ≤ Fintype.card (V₁ b))
-      (choice : Fintype.card (V₀ b) < Fintype.card (V₁ b) ∨ b ≠ C s) :
-      ∃ (W : Type u) (_ : Fintype W) (H : SimpleGraph W) (z : W),
-        Fintype.card W ≤ 21 ∧ 2 ≤ H.degree z ∧ (∀ w ≠ z, 3 ≤ H.degree w) ∧
-        ∀ m, 3 ≤ m → cycleGraph m ⊑ H → cycleGraph (2*m) ⊑ G := by
-    let N (r : V₁ b) : Finset (V₀ b) := univ.filter (fun l => G.Adj l.val r.val)
-    let D : Finset (V₁ b) := univ.filter (fun r => r.val = s ∨ r.val = t)
-    have deg (r : V₁ b) : (N r).card = G.degree r.val := by
-      rw [← G.card_neighborFinset_eq_degree]
-      refine card_bij (fun l _ => l.val) ?_ (fun _ _ _ _ e => Subtype.ext e) ?_
-      · exact fun l h => (G.mem_neighborFinset ..).mpr (mem_filter.mp h).2.symm
-      · intro v hv
-        have edge := (G.mem_neighborFinset ..).mp hv
-        have other : C v ≠ b := fun e => C.valid edge (r.prop.trans e.symm)
-        exact ⟨⟨v, other⟩, mem_filter.mpr ⟨mem_univ _, edge.symm⟩, rfl⟩
-    have all2 (r : V₁ b) : 2 ≤ (N r).card := by
-      rw [deg]
-      by_cases hs : r.val = s
-      · exact hs ▸ ds
-      by_cases ht : r.val = t
-      · exact ht ▸ dt
-      exact (by decide : 2 ≤ 3).trans (ordinary _ hs ht)
-    have regular (r : V₁ b) (outside : r ∉ D) : 3 ≤ (N r).card := by
-      rw [deg]
-      apply ordinary <;> intro e <;> exact outside (by simp [D,e])
-    have count : D.card ≤ 2 := by
-      apply le_trans _ (Finset.card_insert_le s {t} |>.trans (by simp))
-      apply card_le_card_of_injOn (fun r : V₁ b => r.val)
-      · intro r hr
-        change r.val ∈ ({s, t} : Finset V)
-        simpa only [mem_insert, mem_singleton] using (mem_filter.mp hr).2
-      · exact fun _ _ _ _ eq => Subtype.ext eq
-    have room : Fintype.card (V₀ b) < Fintype.card (V₁ b) ∨ D = ∅ := by
-      rcases choice with h | h
-      · exact Or.inl h
-      · right
-        apply eq_empty_iff_forall_notMem.mpr
-        intro r hr
-        rcases (mem_filter.mp hr).2 with eq | eq
-        · exact h (r.prop.symm.trans (congrArg C eq))
-        · exact h ((r.prop.symm.trans (congrArg C eq)).trans same.symm)
-    have sides : Fintype.card (V₁ b) + Fintype.card (V₀ b) = Fintype.card V :=
-      (Fintype.card_sum ..).symm.trans (Fintype.card_congr (Equiv.sumCompl (fun v => C v = b)))
-    obtain ⟨a⟩ : Nonempty (V₀ b) := by
-      by_cases hs : C s = b
-      · obtain ⟨v, hv⟩ := card_pos.mp (show 0 < (G.neighborFinset s).card by
-          rw [card_neighborFinset_eq_degree]; omega)
-        have edge := (G.mem_neighborFinset ..).mp hv
-        exact ⟨⟨v, fun e => C.valid edge (hs.trans e.symm)⟩⟩
-      · exact ⟨⟨s, hs⟩⟩
-    exact choose_suppliers (L := V₀ b) (R := V₁ b) G (Function.Embedding.subtype _) (Function.Embedding.subtype _)
-      (fun l r h => l.prop ((congrArg C h).trans r.prop)) (by omega) balance a N D
-      all2 regular count room (fun _ _ h => (mem_filter.mp h).2) no4
-  let b := C s
-  by_cases lt : Fintype.card (V₀ b) < Fintype.card (V₁ b)
-  · exact go b lt.le (Or.inl lt)
-  · have h0 : Fintype.card (V₀ (!b)) = Fintype.card (V₁ b) := by
-      apply Fintype.card_congr
-      exact Equiv.subtypeEquivRight (fun v => by cases hv : C v <;> cases b <;> decide)
-    have h1 : Fintype.card (V₁ (!b)) = Fintype.card (V₀ b) := by
-      apply Fintype.card_congr
-      exact Equiv.subtypeEquivRight (fun v => by cases hv : C v <;> cases b <;> decide)
-    apply go (!b) (by omega) (Or.inr ?_)
-    change (!b) ≠ b
-    cases b <;> decide
-
-/-- The order-21 finite assertion yields a 32-cycle in the marked bipartite graph. -/
-theorem cycle32_of_near21 {V : Type u} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
-    (s t : V) (C : G.Coloring Bool) (small : Fintype.card V ≤ 64)
-    (ds : 2 ≤ G.degree s) (dt : 2 ≤ G.degree t)
-    (ordinary : ∀ v, v ≠ s → v ≠ t → 3 ≤ G.degree v)
-    (same : C s = C t) (no4 : ¬cycleGraph 4 ⊑ G)
-    (no8 : ¬cycleGraph 8 ⊑ G) (no16 : ¬cycleGraph 16 ⊑ G)
-    (near21 : ∀ (W : Type u) [Fintype W] (H : SimpleGraph W) [DecidableRel H.Adj] (z : W),
-      Fintype.card W ≤ 21 → 2 ≤ H.degree z → (∀ w ≠ z, 3 ≤ H.degree w) →
-      ∃ k : ℕ, 2 ≤ k ∧ cycleGraph (2^k) ⊑ H) : cycleGraph 32 ⊑ G := by
-  classical
-  obtain ⟨W, fin, H, z, size, lower, away, lift⟩ :=
-    marked_projection_64 G s t C small ds dt ordinary same no4
-  obtain ⟨k, hk, hc⟩ := near21 W H z size lower away
-  have bound : 2^k ≤ 21 := by
-    obtain ⟨f⟩ := hc
-    have h := Fintype.card_le_of_injective f f.injective
-    simpa only [Fintype.card_fin] using h.trans size
-  have up : k ≤ 4 := by
-    by_contra! more
-    have h := Nat.pow_le_pow_right (by decide : 0 < 2) more
-    change 32 ≤ 2^k at h
-    omega
-  interval_cases k
-  · exact (no8 (lift _ (by decide) hc)).elim
-  · exact (no16 (lift _ (by decide) hc)).elim
-  · exact lift _ (by decide) hc
-
 end Erdos64MarkedProjection
 
 /-
@@ -918,129 +678,6 @@ theorem select_weighted_pairs {L R : Type u} [Fintype L] [Fintype R]
         exact ⟨r,mem_filter.mpr ⟨mem_univ _,mem_filter.mpr ⟨hl',hp⟩⟩,rfl⟩
     rw [count]
     exact degrees _ keep
-
-/-- Two degree-two vertices in opposite color classes also admit the order-21 projection. -/
-theorem opposite_marks_projection_64 {V : Type u} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
-    (s t : V) (C : G.Coloring Bool) (small : Fintype.card V ≤ 64)
-    (ds : 2 ≤ G.degree s) (dt : 2 ≤ G.degree t)
-    (ordinary : ∀ v, v ≠ s → v ≠ t → 3 ≤ G.degree v)
-    (different : C s ≠ C t) (no4 : ¬cycleGraph 4 ⊑ G) :
-    ∃ (W : Type u) (_ : Fintype W) (H : SimpleGraph W) (z : W),
-      Fintype.card W ≤ 21 ∧ 2 ≤ H.degree z ∧ (∀ w ≠ z, 3 ≤ H.degree w) ∧
-      ∀ m, 3 ≤ m → cycleGraph m ⊑ H → cycleGraph (2*m) ⊑ G := by
-  classical
-  let V₀ (b : Bool) := {v : V // C v ≠ b}
-  let V₁ (b : Bool) := {v : V // C v = b}
-  have go (b : Bool) (balance : Fintype.card (V₀ b) ≤ Fintype.card (V₁ b))
-      :
-      ∃ (W : Type u) (_ : Fintype W) (H : SimpleGraph W) (z : W),
-        Fintype.card W ≤ 21 ∧ 2 ≤ H.degree z ∧ (∀ w ≠ z, 3 ≤ H.degree w) ∧
-        ∀ m, 3 ≤ m → cycleGraph m ⊑ H → cycleGraph (2*m) ⊑ G := by
-    let N (r : V₁ b) : Finset (V₀ b) := univ.filter (fun l => G.Adj l.val r.val)
-    let D : Finset (V₁ b) := univ.filter (fun r => r.val = s ∨ r.val = t)
-    have deg (r : V₁ b) : (N r).card = G.degree r.val := by
-      rw [← G.card_neighborFinset_eq_degree]
-      refine card_bij (fun l _ => l.val) ?_ (fun _ _ _ _ e => Subtype.ext e) ?_
-      · exact fun l h => (G.mem_neighborFinset ..).mpr (mem_filter.mp h).2.symm
-      · intro v hv
-        have edge := (G.mem_neighborFinset ..).mp hv
-        have other : C v ≠ b := fun e => C.valid edge (r.prop.trans e.symm)
-        exact ⟨⟨v, other⟩, mem_filter.mpr ⟨mem_univ _, edge.symm⟩, rfl⟩
-    have all2 (r : V₁ b) : 2 ≤ (N r).card := by
-      rw [deg]
-      by_cases hs : r.val = s
-      · exact hs ▸ ds
-      by_cases ht : r.val = t
-      · exact ht ▸ dt
-      exact (by decide : 2 ≤ 3).trans (ordinary _ hs ht)
-    have regular (r : V₁ b) (outside : r ∉ D) : 3 ≤ (N r).card := by
-      rw [deg]
-      apply ordinary <;> intro e <;> exact outside (by simp [D,e])
-    have one : D.card ≤ 1 := by
-      apply Finset.card_le_one.mpr
-      intro r hr q hq
-      rcases (mem_filter.mp hr).2 with hs | ht <;> rcases (mem_filter.mp hq).2 with hs' | ht'
-      · exact Subtype.ext (hs.trans hs'.symm)
-      · exact (different ((congrArg C hs).symm.trans (r.prop.trans (q.prop.symm.trans (congrArg C ht'))))).elim
-      · exact (different ((congrArg C hs').symm.trans (q.prop.trans (r.prop.symm.trans (congrArg C ht))))).elim
-      · exact Subtype.ext (ht.trans ht'.symm)
-    have sides : Fintype.card (V₁ b) + Fintype.card (V₀ b) = Fintype.card V :=
-      (Fintype.card_sum ..).symm.trans (Fintype.card_congr (Equiv.sumCompl (fun v => C v = b)))
-    obtain ⟨a⟩ : Nonempty (V₀ b) := by
-      by_cases hs : C s = b
-      · obtain ⟨v, hv⟩ := card_pos.mp (show 0 < (G.neighborFinset s).card by
-          rw [card_neighborFinset_eq_degree]; omega)
-        have edge := (G.mem_neighborFinset ..).mp hv
-        exact ⟨⟨v, fun e => C.valid edge (hs.trans e.symm)⟩⟩
-      · exact ⟨⟨s, hs⟩⟩
-    obtain ⟨U, _, amount⟩ := exists_subset_card_eq (s := (univ : Finset (V₁ b)))
-      (n := Fintype.card (V₀ b)) (by simpa using balance)
-    have hU := (Fintype.card_coe U).trans amount
-    let D' : Finset U := univ.filter (fun r => r.val ∈ D)
-    have count : D'.card ≤ D.card := by
-      apply card_le_card_of_injOn (fun r : U => r.val)
-      · exact fun r h => (mem_filter.mp h).2
-      · exact fun _ _ _ _ eq => Subtype.ext eq
-    obtain ⟨P, ne, sub, shape, degrees⟩ := select_weighted_pairs (fun r : U => N r.val) D' a
-      (fun r => all2 r.val) (fun r h => regular r.val (fun hd => h (mem_filter.mpr ⟨mem_univ _,hd⟩)))
-      (by omega)
-    let front : V₀ b ↪ V := Function.Embedding.subtype _
-    let back : U ↪ V := (Function.Embedding.subtype _).trans (Function.Embedding.subtype _)
-    have apart (l : V₀ b) (r : U) : front l ≠ back r :=
-      fun h => l.prop ((congrArg C h).trans r.val.prop)
-    exact Erdos64MarkedProjection.project_to_21 G front back apart (by omega) a P ne
-      (fun r l h => (mem_filter.mp (sub r h)).2) shape degrees no4
-  let b := C s
-  by_cases lt : Fintype.card (V₀ b) < Fintype.card (V₁ b)
-  · exact go b lt.le
-  · have h0 : Fintype.card (V₀ (!b)) = Fintype.card (V₁ b) := by
-      apply Fintype.card_congr
-      exact Equiv.subtypeEquivRight (fun v => by cases hv : C v <;> cases b <;> decide)
-    have h1 : Fintype.card (V₁ (!b)) = Fintype.card (V₀ b) := by
-      apply Fintype.card_congr
-      exact Equiv.subtypeEquivRight (fun v => by cases hv : C v <;> cases b <;> decide)
-    exact go (!b) (by omega)
-
-/-- The locations of the two marked vertices may be arbitrary. -/
-theorem marked_projection_64_any_colors {V : Type u} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
-    (s t : V) (C : G.Coloring Bool) (small : Fintype.card V ≤ 64)
-    (ds : 2 ≤ G.degree s) (dt : 2 ≤ G.degree t)
-    (ordinary : ∀ v, v ≠ s → v ≠ t → 3 ≤ G.degree v)
-    (no4 : ¬cycleGraph 4 ⊑ G) :
-    ∃ (W : Type u) (_ : Fintype W) (H : SimpleGraph W) (z : W),
-      Fintype.card W ≤ 21 ∧ 2 ≤ H.degree z ∧ (∀ w ≠ z, 3 ≤ H.degree w) ∧
-      ∀ m, 3 ≤ m → cycleGraph m ⊑ H → cycleGraph (2*m) ⊑ G := by
-  by_cases same : C s = C t
-  · exact Erdos64MarkedProjection.marked_projection_64 G s t C small ds dt ordinary same no4
-  · exact opposite_marks_projection_64 G s t C small ds dt ordinary same no4
-
-/-- The finite order-21 assertion yields a 32-cycle for either placement of the marks. -/
-theorem cycle32_of_near21_any_colors {V : Type u} [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj]
-    (s t : V) (C : G.Coloring Bool) (small : Fintype.card V ≤ 64)
-    (ds : 2 ≤ G.degree s) (dt : 2 ≤ G.degree t)
-    (ordinary : ∀ v, v ≠ s → v ≠ t → 3 ≤ G.degree v)
-    (no4 : ¬cycleGraph 4 ⊑ G)
-    (no8 : ¬cycleGraph 8 ⊑ G) (no16 : ¬cycleGraph 16 ⊑ G)
-    (near21 : ∀ (W : Type u) [Fintype W] (H : SimpleGraph W) [DecidableRel H.Adj] (z : W),
-      Fintype.card W ≤ 21 → 2 ≤ H.degree z → (∀ w ≠ z, 3 ≤ H.degree w) →
-      ∃ k : ℕ, 2 ≤ k ∧ cycleGraph (2^k) ⊑ H) : cycleGraph 32 ⊑ G := by
-  classical
-  obtain ⟨W, fin, H, z, size, lower, away, lift⟩ :=
-    marked_projection_64_any_colors G s t C small ds dt ordinary no4
-  obtain ⟨k, hk, hc⟩ := near21 W H z size lower away
-  have bound : 2^k ≤ 21 := by
-    obtain ⟨f⟩ := hc
-    have h := Fintype.card_le_of_injective f f.injective
-    simpa only [Fintype.card_fin] using h.trans size
-  have up : k ≤ 4 := by
-    by_contra! more
-    have h := Nat.pow_le_pow_right (by decide : 0 < 2) more
-    change 32 ≤ 2^k at h
-    omega
-  interval_cases k
-  · exact (no8 (lift _ (by decide) hc)).elim
-  · exact (no16 (lift _ (by decide) hc)).elim
-  · exact lift _ (by decide) hc
 
 end Erdos64MixedMarks
 
@@ -1303,23 +940,6 @@ theorem degree_eq_comap [Fintype V] [DecidableRel G.Adj]
   rw [← G.card_neighborFinset_eq_degree, ← map_eq, Finset.card_map,
     ← (G.comap p.get).card_neighborFinset_eq_degree]
 
-/-- Distinct labels with the cyclic successor edges give a cycle in the
-ambient graph. -/
-theorem cycle_of_successors {p : List V} (hp : p.Nodup) {k : ℕ}
-    (label : Fin (k + 2) ↪ Fin p.length)
-    (edges : ∀ i, G.Adj (p.get (label i)) (p.get (label (i + 1)))) :
-    cycleGraph (k + 2) ⊑ G := by
-  let f : Fin p.length ↪ V := ⟨p.get, List.nodup_iff_injective_get.mp hp⟩
-  refine ⟨⟨⟨f ∘ label, ?_⟩, f.injective.comp label.injective⟩⟩
-  intro a b h
-  rcases cycleGraph_adj.mp h with h | h
-  · have hb := sub_eq_iff_eq_add.mp h
-    rw [Function.comp_apply, Function.comp_apply, hb, add_comm (1 : Fin (k + 2))]
-    exact (edges b).symm
-  · have hb := sub_eq_iff_eq_add.mp h
-    rw [Function.comp_apply, Function.comp_apply, hb, add_comm (1 : Fin (k + 2))]
-    exact edges a
-
 /-- An endpoint of a simple path using all the available labels. -/
 def HasEndpoint {n : ℕ} (Q : SimpleGraph (Fin n)) (v : Fin n) : Prop :=
   ∃ tail : List (Fin n), (v :: tail).Nodup ∧ (v :: tail).length = n ∧
@@ -1338,24 +958,6 @@ def FiniteClaim (cap : ℕ) : Prop :=
     (List.finRange n).IsChain Q.Adj →
     (∀ v, HasEndpoint Q v → (if v.val = 0 then 2 else 3) ≤ Q.degree v) →
     cycleGraph 4 ⊑ Q ∨ cycleGraph 8 ⊑ Q ∨ cycleGraph 16 ⊑ Q
-
-/-- Soundness at an endpoint whose known degree is below the required degree.
-An exhaustive choice may branch on one of its missing incident edges. -/
-theorem forced_edge {n : ℕ} (A Q : SimpleGraph (Fin n))
-    [DecidableRel A.Adj] [DecidableRel Q.Adj] {v mark : Fin n}
-    (sub : A ≤ Q) (endpoint : HasEndpoint A v)
-    (degrees : ∀ w, HasEndpoint Q w → (if w = mark then 2 else 3) ≤ Q.degree w)
-    (deficit : A.degree v < (if v = mark then 2 else 3)) :
-    ∃ w, Q.Adj v w ∧ ¬ A.Adj v w := by
-  by_contra! no_missing
-  have same : A.neighborFinset v = Q.neighborFinset v := by
-    ext w
-    simpa only [SimpleGraph.mem_neighborFinset] using
-      (show A.Adj v w ↔ Q.Adj v w from ⟨fun h ↦ sub h, no_missing w⟩)
-  have eqdegree : A.degree v = Q.degree v := by
-    rw [← A.card_neighborFinset_eq_degree, ← Q.card_neighborFinset_eq_degree, same]
-  have enough := degrees v (endpoint.mono sub)
-  omega
 
 /-- A branch may supply the entire deficit of a certified endpoint in one
 step, without assuming the endpoint has its minimum possible degree. -/
@@ -1527,20 +1129,6 @@ theorem addEdge_le {mask : ℕ} {Q : SimpleGraph (Fin n)} {u v : Fin n}
 def degreeBits (mask : ℕ) (v : Fin n) : ℕ :=
   (List.finRange n).countP (edgeBit mask v)
 
-private def degreeRows (mask : ℕ) (v : Fin n) : ℕ :=
-  let row := rowMask mask v
-  (List.finRange n).countP (fun w => (v != w) && row.testBit w.val)
-
-private theorem degreeRows_eq (mask : ℕ) (h : SymmetricMask n mask) (v : Fin n) :
-    degreeRows mask v = degreeBits mask v := by
-  change (List.finRange n).countP (fun w =>
-    (v != w) && (rowMask mask v).testBit w.val) = (List.finRange n).countP (edgeBit mask v)
-  congr 1
-  funext w
-  by_cases same : v = w
-  · simp [same, edgeBit]
-  · simp [same, edgeBit_eq_row mask h same]
-
 private theorem degreeBits_eq (mask : ℕ) (v : Fin n) :
     degreeBits mask v = (graph n mask).degree v := by
   have h : ((List.finRange n).filter (edgeBit mask v)).toFinset =
@@ -1666,20 +1254,6 @@ private theorem rejects_sound (guide : Guidance n) {mask : ℕ} {u v : Fin n}
     (h : rejects guide mask u v = true) : HasForbidden (graph n (addEdge mask u v)) :=
   guide.pruner.sound h
 
-def eligible (guide : Guidance n) (mask : ℕ) (u : Fin n) : List (Fin n) :=
-  let known := rowMask mask u
-  match guide.pruner.bulk with
-  | none => (List.finRange n).filter
-      (fun v => (u != v) && ! known.testBit v.val && ! rejects guide mask u v)
-  | some bulk =>
-    let blocked := bulk.blocked mask u
-    (List.finRange n).filter (fun v => (u != v) && ! known.testBit v.val && ! blocked.testBit v.val)
-
-private theorem eligible_nodup (guide : Guidance n) (mask : ℕ) (u : Fin n) :
-    (eligible guide mask u).Nodup := by
-  unfold eligible
-  split <;> exact (List.nodup_finRange n).filter _
-
 def addBatch (guide : Guidance n) (u : Fin n) (mask : ℕ) : List (Fin n) → Option ℕ
   | [] => some mask
   | v :: tail =>
@@ -1717,28 +1291,6 @@ private theorem addNeighborhood_safe (guide : Guidance n) {Q : SimpleGraph (Fin 
   | cons v tail =>
     exact addBatch_safe guide tail nocycle (addEdge_le sub (edges v (by simp)))
       (fun w hw ↦ edges w (by simp [hw]))
-
-private theorem addNeighborhood_symmetric (guide : Guidance n) (u : Fin n)
-    {mask next : ℕ} (vertices : List (Fin n))
-    (sym : SymmetricMask n mask)
-    (added : addNeighborhood guide u mask vertices = some next) :
-    SymmetricMask n next := by
-  have batch (rest : List (Fin n)) {m p : ℕ} (hs : SymmetricMask n m)
-      (step : addBatch guide u m rest = some p) : SymmetricMask n p := by
-    induction rest generalizing m with
-    | nil =>
-      simp [addBatch] at step
-      rwa [← step]
-    | cons v rest ih =>
-      unfold addBatch at step
-      split at step
-      · cases step
-      · exact ih (addEdge_symmetric hs u v) step
-  cases vertices with
-  | nil =>
-    simp [addNeighborhood] at added
-    rwa [← added]
-  | cons v rest => exact batch rest (addEdge_symmetric sym u v) added
 
 def target (u : Fin n) : ℕ := if u.val = 0 then 2 else 3
 
@@ -1812,19 +1364,6 @@ private theorem rowDeficit_eq (mask : ℕ) (sym : SymmetricMask n mask) (u : Fin
     rw [Finset.erase_eq_of_notMem absent] at card
     simp [card]
 
-def refute (guide : Guidance n) : ℕ → ℕ → Bool
-  | 0, _ => false
-  | fuel + 1, mask =>
-    match guide.endpoint mask with
-    | some (u :: tail) =>
-      let deficit := target u - degreeBits mask u
-      endpointBits mask (u :: tail) && decide (0 < deficit) &&
-        ((eligible guide mask u).sublistsLen deficit).all (fun vertices =>
-          match addNeighborhood guide u mask vertices with
-          | none => true
-          | some next => refute guide fuel next)
-    | _ => false
-
 private theorem realized_group {mask : ℕ} {Q : SimpleGraph (Fin n)}
     [DecidableRel Q.Adj] {u : Fin n}
     (sub : graph n mask ≤ Q)
@@ -1854,60 +1393,6 @@ private theorem realized_group {mask : ℕ} {Q : SimpleGraph (Fin n)}
   have hmem : v ∈ group.toFinset := List.mem_toFinset.mpr hv
   rw [group_set] at hmem
   exact (hW v hmem).1
-
-private theorem realized_child (guide : Guidance n) {mask : ℕ}
-    {Q : SimpleGraph (Fin n)} [DecidableRel Q.Adj] {u : Fin n}
-    (nocycle : ¬ HasForbidden Q) (sub : graph n mask ≤ Q)
-    (degrees : ∀ v, HasEndpoint Q v → target v ≤ Q.degree v)
-    (endp : HasEndpoint (graph n mask) u) :
-    ∃ group ∈ (eligible guide mask u).sublistsLen (target u - degreeBits mask u),
-      ∃ next, addNeighborhood guide u mask group = some next ∧ graph n next ≤ Q := by
-  have all_allowed (v : Fin n) (edge : Q.Adj u v) (missing : ¬ (graph n mask).Adj u v) :
-      v ∈ eligible guide mask u := by
-    have missing' : (rowMask mask u).testBit v.val = false := by
-      cases h : (rowMask mask u).testBit v.val
-      · rfl
-      · exact (missing (edgeBit_of_row mask edge.ne h)).elim
-    cases bulk : guide.pruner.bulk with
-    | none =>
-      have ok : rejects guide mask u v = false := by
-        cases h : rejects guide mask u v
-        · rfl
-        · exact (nocycle ((rejects_sound guide h).mono (addEdge_le sub edge))).elim
-      simp [eligible, bulk, edge.ne, missing', ok]
-    | some pruner =>
-      have ok : (pruner.blocked mask u).testBit v.val = false := by
-        cases h : (pruner.blocked mask u).testBit v.val
-        · rfl
-        · exact (nocycle ((pruner.sound h).mono (addEdge_le sub edge))).elim
-      simp [eligible, bulk, edge.ne, missing', ok]
-  obtain ⟨group, group_member, edges⟩ := realized_group sub degrees endp _
-    (eligible_nodup guide mask u) all_allowed
-  obtain ⟨next, added, sub'⟩ := addNeighborhood_safe guide group nocycle sub edges
-  exact ⟨group, group_member, next, added, sub'⟩
-
-theorem refute_sound (guide : Guidance n) (fuel : ℕ) {mask : ℕ}
-    (yes : refute guide fuel mask = true) (Q : SimpleGraph (Fin n)) [DecidableRel Q.Adj]
-    (sub : graph n mask ≤ Q) (degrees : ∀ u, HasEndpoint Q u → target u ≤ Q.degree u) :
-    HasForbidden Q := by
-  induction fuel generalizing mask with
-  | zero => simp [refute] at yes
-  | succ fuel ih =>
-    by_contra nocycle
-    cases eq : guide.endpoint mask with
-    | none => simp [refute, eq] at yes
-    | some path =>
-      cases path with
-      | nil => simp [refute, eq] at yes
-      | cons u tail =>
-        simp only [refute, eq] at yes
-        simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at yes
-        have endp := endpointBits_sound yes.1.1
-        obtain ⟨group, group_member, next, added, sub'⟩ :=
-          realized_child guide nocycle sub degrees endp
-        have child := yes.2 group group_member
-        rw [added] at child
-        exact nocycle (ih child sub')
 
 def initialMask (n : ℕ) : ℕ :=
   (List.finRange n).foldl (fun mask i ↦
@@ -1950,14 +1435,6 @@ theorem initialMask_le {Q : SimpleGraph (Fin n)}
   intro a b h
   simp [graph, edgeBit] at h
 
-/-- Fuel bounds the search depth. It has no effect on the soundness of a
-successful check. -/
-theorem finiteClaim_of_refute (cap : ℕ) (guide : (n : ℕ) → Guidance n) (fuel : ℕ → ℕ)
-    (checked : ∀ n, 0 < n → n ≤ cap → refute (guide n) (fuel n) (initialMask n) = true) :
-    FiniteClaim cap := by
-  intro n hpos hle Q _ chain degrees
-  exact refute_sound (guide n) (fuel n) (checked n hpos hle) Q (initialMask_le chain) degrees
-
 private def rowLabels (n : ℕ) : ℕ → ℕ → List (Fin n)
   | 0, _ => []
   | fuel + 1, bits =>
@@ -1968,38 +1445,9 @@ private def rowLabels (n : ℕ) : ℕ → ℕ → List (Fin n)
         if bits.testBit position then ⟨position, valid⟩ :: more else more
       else more
 
-private theorem rowLabels_sound (fuel bits : ℕ) {v : Fin n}
-    (mem : v ∈ rowLabels n fuel bits) : bits.testBit v.val = true := by
-  induction fuel generalizing bits with
-  | zero => simp [rowLabels] at mem
-  | succ fuel ih =>
-    have from_tail (h : v ∈ rowLabels n fuel (bits &&& (bits - 1))) :
-        bits.testBit v.val = true := by
-      have found := ih _ h
-      simp only [Nat.testBit_and, Bool.and_eq_true] at found
-      exact found.1
-    simp only [rowLabels] at mem
-    split at mem
-    · simp at mem
-    · split at mem
-      · split at mem
-        next test =>
-          rcases List.mem_cons.mp mem with a | rest
-          · subst v
-            exact test
-          · exact from_tail rest
-        next => exact from_tail mem
-      · exact from_tail mem
-
 /-- Construct the list of neighbors by taking one set bit at a time. -/
 def rowNeighbors (mask : ℕ) (u : Fin n) : List (Fin n) :=
   (rowLabels n n (rowMask mask u)).filter (fun v => u != v)
-
-theorem rowNeighbors_sound {mask : ℕ} {u v : Fin n}
-    (mem : v ∈ rowNeighbors mask u) : (graph n mask).Adj u v := by
-  simp only [rowNeighbors, List.mem_filter] at mem
-  have different : u ≠ v := by simpa using mem.2
-  exact edgeBit_of_row mask different (rowLabels_sound _ _ mem.1)
 
 /-- Depth-first search for a witness that an edge closes a forbidden cycle.
 The final checker independently validates any list the search returns. -/
@@ -2028,64 +1476,6 @@ def closingPath (mask : ℕ) (u v : Fin n) : Option (List (Fin n)) :=
   else
     findClosingPath (candidateRows n mask) v 15 u (1 <<< u.val) [u]
 
-private def rotateHead (mask : ℕ) (p : List (Fin n)) : List (List (Fin n)) :=
-  match p with
-  | [] => []
-  | u :: _ =>
-    let row := rowMask mask u
-    ((List.range p.length).drop 2).filterMap (fun i =>
-      (p[i]?).bind (fun v =>
-        if row.testBit v.val then some ((p.take i).reverse ++ p.drop i) else none))
-
-private def oriented (p : List (Fin n)) : List (Fin n) :=
-  match p.head?, p.getLast? with
-  | some u, some v => if u.val ≤ v.val then p else p.reverse
-  | _, _ => p
-
-private def remember (p : List (Fin n)) (found : List (List (Fin n))) : List (List (Fin n)) :=
-  if found.any (fun other => other.head? == p.head?) then found else p :: found
-
-private def findRotations (mask stopAfter : ℕ) :
-    ℕ → List (List (Fin n)) → List (List (Fin n)) → List (List (Fin n)) →
-      List (List (Fin n))
-  | 0, _, _, found => found.reverse
-  | _ + 1, [], _, found => found.reverse
-  | fuel + 1, p :: pending, seen, found =>
-    let found := remember p.reverse (remember p found)
-    if stopAfter ≤ found.length then found.reverse else
-      let extend := (rotateHead mask p ++ rotateHead mask p.reverse).foldl
-        (fun (pending, seen) q =>
-          let q := oriented q
-          if seen.contains q then (pending, seen) else (pending ++ [q], q :: seen))
-        (pending, seen)
-      findRotations mask stopAfter fuel extend.1 extend.2 found
-
-def endpointChoices (n mask : ℕ) (rotationFuel : ℕ) : List (List (Fin n)) :=
-  let p := List.finRange n
-  findRotations mask n rotationFuel [p] [p] []
-
-private def endpointAt (n mask rotationFuel choice : ℕ) : Option (List (Fin n)) :=
-  let p := List.finRange n
-  (findRotations mask (choice + 1) rotationFuel [p] [p] [])[choice]?
-
-private def greedyEndpoint (mask : ℕ) :
-    List (List (Fin n)) → Option (ℕ × List (Fin n)) → Option (List (Fin n))
-  | [], best => best.map Prod.snd
-  | [] :: rest, best => greedyEndpoint mask rest best
-  | (u :: tail) :: rest, best =>
-    let need := target u - degreeBits mask u
-    if need == 0 then greedyEndpoint mask rest best else
-      let options := (eligible ⟨fun _ => none, witnessPruner closingPath⟩ mask u).length
-      let score := options.choose need
-      if score == 0 then some (u :: tail) else
-        match best with
-        | none => greedyEndpoint mask rest (some (score, u :: tail))
-        | some old =>
-          greedyEndpoint mask rest (some (if score < old.1 then (score, u :: tail) else old))
-
-def rotationGuide (n rotationFuel : ℕ) : Guidance n :=
-  ⟨fun mask => greedyEndpoint mask (endpointChoices n mask rotationFuel) none, witnessPruner closingPath⟩
-
 /-- A packed stream of endpoint choices. Each block stores its length followed
 by its bits, with the lowest five bits containing the first choice. -/
 abbrev Trace := List (ℕ × ℕ)
@@ -2096,126 +1486,11 @@ private def readToken (base : ℕ) : Trace → Option (ℕ × Trace)
   | (1, bits) :: tail => some (bits % base, tail)
   | (k + 2, bits) :: tail => some (bits % base, (k + 1, bits / base) :: tail)
 
-private def readTrace := readToken 32
-
-private def runChildren (guide : Guidance n) (u : Fin n) (mask : ℕ)
-    (visit : ℕ → Trace → Option Trace) : List (List (Fin n)) → Trace → Option Trace
-  | [], trace => some trace
-  | group :: rest, trace =>
-    match addNeighborhood guide u mask group with
-    | none => runChildren guide u mask visit rest trace
-    | some next =>
-      match visit next trace with
-      | none => none
-      | some remaining => runChildren guide u mask visit rest remaining
-
-private theorem runChildren_success (guide : Guidance n) (u : Fin n) (mask : ℕ)
-    (visit : ℕ → Trace → Option Trace) {groups : List (List (Fin n))}
-    {trace rest : Trace} (ok : runChildren guide u mask visit groups trace = some rest)
-    {group : List (Fin n)} (mem : group ∈ groups) {next : ℕ}
-    (added : addNeighborhood guide u mask group = some next) :
-    ∃ before after, visit next before = some after := by
-  induction groups generalizing trace with
-  | nil => simp at mem
-  | cons first tail ih =>
-    rcases List.mem_cons.mp mem with rfl | mem
-    · simp only [runChildren, added] at ok
-      cases h : visit next trace with
-      | none => simp [h] at ok
-      | some after => exact ⟨trace, after, h⟩
-    · simp only [runChildren] at ok
-      cases h : addNeighborhood guide u mask first with
-      | none => exact ih (by simpa [h] using ok) mem
-      | some m =>
-        cases run : visit m trace with
-        | none => simp [h, run] at ok
-        | some after => exact ih (by simpa [h, run] using ok) mem
-
-def refuteTrace (n rotationFuel : ℕ) (pruner : Pruner n) : ℕ → ℕ → Trace → Option Trace
-  | 0, _, _ => none
-  | fuel + 1, mask, trace =>
-    match readTrace trace with
-    | none => none
-    | some (choice, trace) =>
-      match endpointAt n mask rotationFuel choice with
-      | some (u :: tail) =>
-        let deficit := target u - degreeRows mask u
-        if endpointBits mask (u :: tail) && decide (0 < deficit) then
-          let guide : Guidance n := ⟨fun _ => none, pruner⟩
-          runChildren guide u mask (refuteTrace n rotationFuel pruner fuel)
-            ((eligible guide mask u).sublistsLen deficit) trace
-        else none
-      | _ => none
-
-theorem refuteTrace_sound (pruner : Pruner n) (rotationFuel fuel : ℕ) {mask : ℕ} {trace rest : Trace}
-    (yes : refuteTrace n rotationFuel pruner fuel mask trace = some rest)
-    (Q : SimpleGraph (Fin n)) [DecidableRel Q.Adj]
-    (sym : SymmetricMask n mask) (sub : graph n mask ≤ Q)
-    (degrees : ∀ u, HasEndpoint Q u → target u ≤ Q.degree u) :
-    HasForbidden Q := by
-  induction fuel generalizing mask trace rest with
-  | zero => simp [refuteTrace] at yes
-  | succ fuel ih =>
-    by_contra nocycle
-    cases r : readTrace trace with
-    | none => simp [refuteTrace, r] at yes
-    | some next =>
-      obtain ⟨choice, input⟩ := next
-      cases e : endpointAt n mask rotationFuel choice with
-      | none => simp [refuteTrace, r, e] at yes
-      | some path =>
-        cases path with
-        | nil => simp [refuteTrace, r, e] at yes
-        | cons u tail =>
-          simp only [refuteTrace, r, e] at yes
-          rw [degreeRows_eq mask sym u] at yes
-          split at yes
-          next test =>
-            simp only [Bool.and_eq_true, decide_eq_true_eq] at test
-            have endp := endpointBits_sound test.1
-            let guide : Guidance n := ⟨fun _ => none, pruner⟩
-            obtain ⟨group, mem, next, added, sub'⟩ := realized_child guide nocycle sub degrees endp
-            obtain ⟨before, after, ok⟩ := runChildren_success guide u mask
-              (refuteTrace n rotationFuel pruner fuel) yes mem added
-            exact nocycle (ih ok (addNeighborhood_symmetric guide u group sym added) sub')
-          next => cases yes
-
-def checkTraceWith (n : ℕ) (pruner : Pruner n) (trace : Trace) : Bool :=
-  match refuteTrace n 100 pruner (n*n+1) (initialMask n) trace with
-  | some [] => true
-  | _ => false
-
-def checkTrace (n : ℕ) (trace : Trace) : Bool :=
-  checkTraceWith n (witnessPruner closingPath) trace
-
-theorem finiteClaim_of_traces (cap : ℕ) (pruner : (n : ℕ) → Pruner n)
-    (traces : ℕ → Trace)
-    (checks : ∀ n, 0 < n → n ≤ cap → checkTraceWith n (pruner n) (traces n) = true) :
-    FiniteClaim cap := by
-  intro n pos bound Q _ chain degrees
-  have checked := checks n pos bound
-  unfold checkTraceWith at checked
-  split at checked
-  next eq =>
-    exact refuteTrace_sound (pruner n) 100 (n*n+1) eq Q (initialMask_symmetric n)
-      (initialMask_le chain) degrees
-  next => cases checked
-
-/-- A collector may stop at the supplied mask of wanted forbidden endpoints.
-The soundness condition still applies to each endpoint it reports. -/
-structure NeededPruner (n : ℕ) where
-  collect : ℕ → Fin n → ℕ → ℕ
-  sound : ∀ {mask : ℕ} {u v : Fin n} {need : ℕ},
-    (collect mask u need).testBit v.val = true → HasForbidden (graph n (addEdge mask u v))
-  pair : Pruner n
-
 /-- Node tokens contain a five-bit endpoint choice followed by the blocked
 mask. Each candidate group of two or more vertices has a one-bit child token. -/
 structure ProgramTrace (α : Type) where
   nodes : α
   children : Trace
-
-abbrev GuidedTrace := ProgramTrace Trace
 
 private def offered (mask : ℕ) (u : Fin n) (blocked : ℕ) : List (Fin n) :=
   let known := rowMask mask u
@@ -2324,15 +1599,6 @@ structure ProgramPruner (n : ℕ) where
     (collect mask u program).testBit v.val = true → HasForbidden (graph n (addEdge mask u v))
   pair : Pruner n
 
-def readDebugProgram : List ℕ → Option (ℕ × ℕ × List ℕ)
-  | endpoint :: program :: tail => some (endpoint, program, tail)
-  | _ => none
-
-def readPackedProgram (base : ℕ) (stream : Trace) : Option (ℕ × ℕ × Trace) :=
-  match readToken base stream with
-  | none => none
-  | some (value, tail) => some (value % 32, value / 32, tail)
-
 private theorem addAll_contains (u : Fin n) (group : List (Fin n)) (mask : ℕ) :
     graph n mask ≤ graph n (addAll u mask group) := by
   induction group generalizing mask with
@@ -2345,9 +1611,6 @@ private theorem addAll_contains (u : Fin n) (group : List (Fin n)) (mask : ℕ) 
       simp only [edgeBit, addEdge, Nat.testBit_or, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
       tauto
     exact step.trans (ih _)
-
-def defaultEndpoint (n mask choice : ℕ) : Option (List (Fin n)) :=
-  endpointAt n mask 100 choice
 
 /-- A decoder may certify its chosen endpoint directly from the base-path invariant. -/
 structure EndpointOracle (n : ℕ) where
@@ -2443,81 +1706,6 @@ theorem runCertifiedProgramStep_sound (pruner : ProgramPruner n)
         have base' := base.imp (fun _ _ h => addAll_contains u group mask h)
         exact nocycle (visit_sound checked base' (addAll_symmetric group u sym) (addAll_le group sub edges))
       next => cases yes
-
-def runProgramStep (n : ℕ) (pruner : ProgramPruner n)
-    (read : α → Option (ℕ × ℕ × α)) (endpoint : ℕ → ℕ → Option (List (Fin n)))
-    (visit : ℕ → ProgramTrace α → Option (ProgramTrace α))
-    (mask : ℕ) (trace : ProgramTrace α) : Option (ProgramTrace α) :=
-  runCertifiedProgramStep n pruner read (checkedEndpoint endpoint) visit mask trace
-
-theorem runProgramStep_sound (pruner : ProgramPruner n)
-    (read : α → Option (ℕ × ℕ × α))
-    (endpoint : ℕ → ℕ → Option (List (Fin n)))
-    (visit : ℕ → ProgramTrace α → Option (ProgramTrace α))
-    {mask : ℕ} {trace rest : ProgramTrace α}
-    (yes : runProgramStep n pruner read endpoint visit mask trace = some rest)
-    (Q : SimpleGraph (Fin n)) [DecidableRel Q.Adj]
-    (base : (List.finRange n).IsChain (graph n mask).Adj)
-    (sym : SymmetricMask n mask) (sub : graph n mask ≤ Q)
-    (degrees : ∀ u, HasEndpoint Q u → target u ≤ Q.degree u)
-    (visit_sound : ∀ {m : ℕ} {before after : ProgramTrace α}, visit m before = some after →
-      (List.finRange n).IsChain (graph n m).Adj → SymmetricMask n m → graph n m ≤ Q →
-      HasForbidden Q) : HasForbidden Q := by
-  exact runCertifiedProgramStep_sound pruner read (checkedEndpoint endpoint) visit yes Q base sym sub degrees visit_sound
-
-def refuteProgramWith (n : ℕ) (pruner : ProgramPruner n) (read : α → Option (ℕ × ℕ × α))
-    (endpoint : ℕ → ℕ → Option (List (Fin n))) :
-    ℕ → ℕ → ProgramTrace α → Option (ProgramTrace α)
-  | 0, _, _ => none
-  | fuel + 1, mask, trace =>
-    runProgramStep n pruner read endpoint (refuteProgramWith n pruner read endpoint fuel) mask trace
-
-theorem refuteProgramWith_sound (pruner : ProgramPruner n)
-    (read : α → Option (ℕ × ℕ × α)) (endpoint : ℕ → ℕ → Option (List (Fin n))) (fuel : ℕ)
-    {mask : ℕ} {trace rest : ProgramTrace α}
-    (yes : refuteProgramWith n pruner read endpoint fuel mask trace = some rest)
-    (Q : SimpleGraph (Fin n)) [DecidableRel Q.Adj]
-    (base : (List.finRange n).IsChain (graph n mask).Adj)
-    (sym : SymmetricMask n mask) (sub : graph n mask ≤ Q)
-    (degrees : ∀ u, HasEndpoint Q u → target u ≤ Q.degree u) : HasForbidden Q := by
-  induction fuel generalizing mask trace rest with
-  | zero => simp [refuteProgramWith] at yes
-  | succ fuel ih =>
-    exact runProgramStep_sound pruner read endpoint _ yes Q base sym sub degrees
-      (fun ok b s sub => ih ok b s sub)
-
-def refuteProgramTrace (n : ℕ) (pruner : ProgramPruner n) (read : α → Option (ℕ × ℕ × α)) :=
-  refuteProgramWith n pruner read (defaultEndpoint n)
-
-theorem refuteProgramTrace_sound (pruner : ProgramPruner n)
-    (read : α → Option (ℕ × ℕ × α)) (fuel : ℕ)
-    {mask : ℕ} {trace rest : ProgramTrace α}
-    (yes : refuteProgramTrace n pruner read fuel mask trace = some rest)
-    (Q : SimpleGraph (Fin n)) [DecidableRel Q.Adj]
-    (base : (List.finRange n).IsChain (graph n mask).Adj)
-    (sym : SymmetricMask n mask) (sub : graph n mask ≤ Q)
-    (degrees : ∀ u, HasEndpoint Q u → target u ≤ Q.degree u) : HasForbidden Q :=
-  refuteProgramWith_sound pruner read (defaultEndpoint n) fuel yes Q base sym sub degrees
-
-def checkProgramTrace (n : ℕ) (pruner : ProgramPruner n)
-    (read : α → Option (ℕ × ℕ × α)) (empty : α → Bool) (trace : ProgramTrace α) : Bool :=
-  match refuteProgramTrace n pruner read (n*n+1) (initialMask n) trace with
-  | some ⟨nodes, []⟩ => empty nodes
-  | _ => false
-
-theorem finiteClaim_of_programTraces (cap : ℕ) (pruner : (n : ℕ) → ProgramPruner n)
-    (read : α → Option (ℕ × ℕ × α)) (empty : α → Bool) (traces : ℕ → ProgramTrace α)
-    (base : ∀ n, (List.finRange n).IsChain (graph n (initialMask n)).Adj)
-    (checks : ∀ n, 0 < n → n ≤ cap → checkProgramTrace n (pruner n) read empty (traces n) = true) :
-    FiniteClaim cap := by
-  intro n pos bound Q _ chain degrees
-  have checked := checks n pos bound
-  unfold checkProgramTrace at checked
-  split at checked
-  next eq =>
-    exact refuteProgramTrace_sound (pruner n) read (n*n+1) eq Q (base n)
-      (initialMask_symmetric n) (initialMask_le chain) degrees
-  next => cases checked
 
 end Checker
 
@@ -2778,11 +1966,6 @@ theorem initialMask_base (n : ℕ) : (List.finRange n).IsChain (graph n (initial
     apply Fin.ext
     simp
   simpa only [first, second, initialMask, push] using forward
-
-theorem base_addEdge {mask : ℕ} {start finish : Fin n}
-    (base : (List.finRange n).IsChain (graph n mask).Adj) :
-    (List.finRange n).IsChain (graph n (addEdge mask start finish)).Adj :=
-  base.imp (fun _ _ h => graph_le_addEdge mask start finish h)
 
 private theorem closed_cycle_bits (mask : ℕ) {path : List (Fin n)} {start finish : Fin n}
     (head : path.head? = some start) (last : path.getLast? = some finish)
@@ -3048,31 +2231,6 @@ def pruner (n cheap : ℕ) : ProgramPruner n where
   sound := collect_sound
   pair := witnessPruner closingPath
 
-def readNode : List ℕ → Option (ℕ × ℕ × List ℕ)
-  | [] => none
-  | token :: tail => some (token % 32, token / 32, tail)
-
-private def smallerEndFirst (p : List (Fin n)) : List (Fin n) :=
-  match p.head?, p.getLast? with
-  | some a, some b => if a.val ≤ b.val then p else p.reverse
-  | _, _ => p
-
-private def rotate : ℕ → ℕ → List (Fin n) → List (Fin n)
-  | 0, _, p => p
-  | fuel+1, code, p =>
-    if code == 0 then p else
-      let radix := 2*n+1
-      let instr := code % radix - 1
-      let path := if instr < n then p else p.reverse
-      let i := instr % n
-      let rotated := smallerEndFirst ((path.take i).reverse ++ path.drop i)
-      rotate fuel (code / radix) rotated
-
-def endpointFromCode (n : ℕ) (_mask code : ℕ) : Option (List (Fin n)) :=
-  let moves := code / 2
-  let path := rotate (n*n+1) moves (List.finRange n)
-  some (if code % 2 == 0 then path else path.reverse)
-
 end Erdos64SmallEnumeration.ChordScorer
 
 /-! Specialize the one-chord search to disjoint numeric intervals. -/
@@ -3337,20 +2495,6 @@ private theorem singleBit (i j : ℕ) : ((1 : ℕ) <<< i).testBit j = (i == j) :
   simp only [Nat.testBit_shiftLeft, Bool.and_eq_true, decide_eq_true_eq,
     Nat.testBit_one_eq_true_iff_self_eq_zero, beq_iff_eq]
   omega
-
-theorem fresh_iff (seen : ℕ) (p : List (Fin n)) :
-    fresh seen p = true ↔ p.Nodup ∧ ∀ x ∈ p, seen.testBit x.val = false := by
-  induction p generalizing seen with
-  | nil => simp [fresh]
-  | cons a tail ih =>
-    simp only [fresh, Bool.and_eq_true, Bool.not_eq_true', ih, Nat.testBit_or,
-      Bool.or_eq_false_iff, singleBit, beq_eq_false_iff_ne, List.nodup_cons,
-      List.mem_cons, forall_eq_or_imp]
-    constructor
-    · rintro ⟨ha, ht, good⟩
-      exact ⟨⟨fun mem => (good a mem).2 rfl, ht⟩, ha, fun x hx => (good x hx).1⟩
-    · rintro ⟨⟨absent, ht⟩, ha, good⟩
-      exact ⟨ha, ht, fun x hx => ⟨good x hx, fun h => absent ((Fin.ext h).symm ▸ hx)⟩⟩
 
 def orient (p : List (Fin n)) : List (Fin n) :=
   match p.head?, p.getLast? with
@@ -3901,34 +3045,6 @@ private def readVarNode (input : Trace) : Option (Nat × Nat × Trace) := do
   let (route, rest) ← readVar 64 0 1 input
   let (program, rest) ← readVar 64 0 1 rest
   pure (route, program, rest)
-
-private def addSeed (n : Nat) : Nat → Nat → Nat → Nat
-  | 0, _, mask => mask
-  | fuel + 1, code, mask =>
-    if code = 0 then mask else
-      let base := n * n + 1
-      let i := code % base - 1
-      let u := i / n
-      let v := i % n
-      if hu : u < n then
-        if hv : v < n then
-          addSeed n fuel (code / base) (addEdge mask ⟨u, hu⟩ ⟨v, hv⟩)
-        else mask
-      else mask
-
-private def expandSeed (n code : Nat) : Nat := addSeed n (n * n + 1) code (initialMask n)
-
-private def allLeaves {n : Nat} (cfg : ProgramCuts.Config n Trace) (fuel : Nat)
-    (items : List (Nat × ProgramTrace Trace)) : Bool :=
-  items.all (fun p => ProgramCuts.checkMasked cfg fuel (expandSeed n p.1) (fun _ => false) p.2)
-
-private def leafEntry {n : Nat} (cfg : ProgramCuts.Config n Trace) (fuel : Nat)
-    (items : List (Nat × ProgramTrace Trace)) (yes : allLeaves cfg fuel items = true)
-    (i : Fin items.length) : {m // ProgramCuts.Block n m} :=
-  let item := items.get i
-  have mem : item ∈ items := List.mem_iff_get.mpr ⟨i, rfl⟩
-  ⟨expandSeed n item.1, ProgramCuts.checkedLeaf cfg fuel _ item.2
-    (List.all_eq_true.mp yes _ mem)⟩
 
 private theorem compose {n m : Nat} (cfg : ProgramCuts.Config n Trace)
     (f : Nat) (t : ProgramTrace Trace) (cs : List {i // ProgramCuts.Block n i})
@@ -7165,12 +6281,6 @@ theorem finite : FiniteClaim 21 :=
     · exact Order20.checked
     · exact Order21.checked
   )
-
-theorem markedDegree {V : Type*} [Fintype V] (G : SimpleGraph V)
-    [DecidableRel G.Adj] (r : V) (size : Fintype.card V ≤ 21)
-    (root_degree : 2 ≤ G.degree r) (other_degree : ∀ v, v ≠ r → 3 ≤ G.degree v) :
-    HasForbidden G :=
-  of_finiteClaim G finite r size root_degree other_degree
 
 end Erdos64SmallFiniteCertificate
 

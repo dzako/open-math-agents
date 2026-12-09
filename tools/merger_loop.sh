@@ -99,7 +99,7 @@ if [ -z "${MERGER_RESUME:-}" ] && [ -n "${GITHUB_RUN_ID:-}" ]; then
     TKO=$(cat base/tools/merger_takeover 2>/dev/null | tr -cd '0-9'); TKO=${TKO:-0}
     OSTART=$(printf '%s' "$OLDEST" | cut -f2)
     [[ "$OSTART" > "$MINE" ]] && break                          # the others started after this one: this one works
-    LEFT=$(( $(date -u -d "$OSTART" +%s) + ${MERGER_SECONDS:-20400} + 300 - $(date -u +%s) ))
+    LEFT=$(( $(date -u -d "$OSTART" +%s) + ${MERGER_SECONDS:-20100} + 300 - $(date -u +%s) ))
     OTHERS=$(awk -F'\t' -v me="$GITHUB_RUN_ID" -v o="$OSTART" -v m="$MINE" '$1 != me && $2 > o && $2 < m' mergers.tsv | wc -l)
     # a takeover asked on main (tools/merger_takeover, a unix time): a merger started before it stops at its next
     # pass, and a job started after it waits on standby for that instead of leaving
@@ -120,12 +120,14 @@ if [ -n "${MERGER_RESUME:-}" ]; then
   echo "merger: resumed on version $SELF_SHA"
 else
   : > "$ROOT/watch.txt"; : > "$ROOT/prev_inprog.tsv"
-  START=$(date -u +%s); END=$(( START + ${MERGER_SECONDS:-20400} ))   # 5 h 40 min, under the 6 h job limit
+  # 5 h 35 min: the job limit (355 min) less one worker limit (1200 s, the verdict_one.sh timeout below), so the last
+  # worker started before END still ends, and the final checkpoint is still saved, before GitHub stops the job.
+  START=$(date -u +%s); END=$(( START + ${MERGER_SECONDS:-20100} ))
   BPID=""; LAST_BACKLOG=0; LAST_SCAN=0
 fi
 # START stays the actual takeover time for the discovery window. Cap only the
 # shutdown deadline, including one inherited from an older dispatcher.
-JOB_END=$(( MERGER_JOB_START + ${MERGER_SECONDS:-20400} ))
+JOB_END=$(( MERGER_JOB_START + ${MERGER_SECONDS:-20100} ))
 if (( END > JOB_END )); then END=$JOB_END; fi
 echo "merger: job deadline $(date -u -d "@$END" +%FT%TZ)"
 touch "$ROOT/queue.tsv"
@@ -265,6 +267,22 @@ restart_drain() {
 }
 iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
 nap() { local S=$1 L=$(( END - $(date -u +%s) )); [ "$S" -gt "$L" ] && S=$L; [ "$S" -gt 0 ] && sleep "$S"; return 0; }
+writer_requested() {
+  local control="$ROOT/base/.github/merger-dedicated-writer" mode slots expiry width extra
+  [[ -r $control ]] && read -r mode slots expiry width extra < "$control" && [[ $mode == use ]] || return 1
+  [[ $expiry == pr-* ]] || return 0  # Existing absolute controls are validated by the publisher.
+  [[ $expiry =~ ^pr-([1-9][0-9]*)$ && -z $extra ]] || return 1
+  local pr=${expiry#pr-} cache="$ROOT/writer-$expiry.until" until
+  if [[ ! -s $cache ]]; then
+    # Every runner derives the same end from the merge into main, including after a lost checkpoint.
+    until=$(GH_TOKEN="$GH_TOKEN_BASE" timeout -k 2 10 "$GH_BIN" api "repos/$REPO/pulls/$pr" --jq \
+      'select(.merged == true and .base.ref == "main") | (.merged_at | fromdateiso8601) + 3600') || return 1
+    [[ $until =~ ^[1-9][0-9]{9}$ ]] || return 1
+    printf '%s\n' "$until" > "$cache.new" && mv "$cache.new" "$cache" || return 1
+    echo "merger: one-hour writer trial for PR #$pr ends at Unix time $until"
+  fi
+  read -r until < "$cache" && [[ $until =~ ^[1-9][0-9]{9}$ ]] && (( $(date +%s) < until ))
+}
 configure_durable_writer() {
   local owner delay=2
   # A failed lookup says nothing about prior ownership. Retry within the
@@ -284,8 +302,7 @@ configure_durable_writer() {
   fi
   # An in-place restart can inherit the flag from a retired publisher.
   export OMA_DEDICATED_WRITER_STORE=0
-  if [[ -n ${OMA_WRITER_PG_URL:-} ]] &&
-     { [[ -n $owner ]] || grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
+  if [[ -n ${OMA_WRITER_PG_URL:-} && ( -n $owner || ${WRITER_REQUESTED:-0} == 1 ) ]]; then
     export OMA_DEDICATED_WRITER_STORE=1
   fi
 }
@@ -353,7 +370,11 @@ state_save() {
   if [[ -f "$ROOT/writer-decisions.log" ]]; then
     tail -n 2048 "$ROOT/writer-decisions.log" > "$D/writer-decisions.log" || return 1
   else : > "$D/writer-decisions.log" || return 1; fi
-  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log; do
+  # The last scan records which earlier review held each checked PR.
+  if [[ -f "$ROOT/writer-selection.json" ]]; then
+    cp "$ROOT/writer-selection.json" "$D/writer-selection.json" || return 1
+  else : > "$D/writer-selection.json" || return 1; fi
+  T=$(for F in queue.tsv done.list remerge.tsv rejected.txt credit_retry.txt credit_tries.txt credit_backfill.state writer-receipt.cursor writer-turns.tsv flaghold.tsv saved vlog.txt status.txt writer-decisions.log writer-selection.json; do
         printf '100644 blob %s\t%s\n' "$($G hash-object -w "$D/$F")" "$F"; done | $G mktree) || return 0
   C=$($G -c user.name=oma-merger -c user.email=oma-merger@users.noreply.github.com commit-tree "$T" -m "merger state") || return 0
   timeout 60 $G push -q --force origin "$C:refs/heads/merger-state" 2>/dev/null && echo "merger: state saved ($(wc -l < "$D/queue.tsv") queued)"
@@ -545,6 +566,8 @@ refresh() {  # main moved on (merges): pull it; each verdict slot's copy is sync
   use_reviewed_checkout_revision
   load_held_batch_rows
   load_manual_pr_holds
+  WRITER_REQUESTED=0
+  if [[ -n ${OMA_WRITER_PG_URL:-} ]] && writer_requested; then WRITER_REQUESTED=1; fi
 }
 declare -A SYNCED=() SYNCED_AT=() SYNC_RETRY=() SYNC_PIDS=() SYNC_REVS=()
 COLD_SYNC=""
@@ -732,6 +755,17 @@ site_hold_save() {
   fi
   return 0
 }
+pin_batch_verdict() {
+  local dir=$1 id=$2 head=$3 when=$4 pr=$5
+  # Both mergers can read the locked ticket. The worker below consumes this very
+  # snapshot even if the poller replaces the batch artifact after admission.
+  jq -ces --arg id "$id" --arg head "$head" --arg when "$when" --arg pr "$pr" --slurpfile current "$dir/verdict.json" '
+    select(length == 1) | .[0] |
+    select(.batch == {id:$id,pr:($pr|tonumber),head:$head,checked_at:$when} and .verdict == "accepted" and
+      (.problem | type == "string" and length > 0) and
+      ($current | length) == 1 and del(.batch) == $current[0])' \
+    "$dir/order.json" >&"$ORDER_FD" 2>/dev/null || :
+}
 verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot, $7 conclusion, $8 title, $9 mode
   local ID="$1" SHA="$2" ATT="$3" URL="$4" OLD="$5" B="$ROOT/base_$6" W="$ROOT/work_$6" CONC="$7" TITLE="$8" MODE="${9:-}" PR
   rm -rf "$W" && mkdir -p "$W" && ln -s "$B" "$W/base" || return 1
@@ -776,11 +810,16 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
       printf '%s\n' '{"verdict":"accepted","reason":""}' > "$W/artifact/verdict.json" || return 1
   elif [ "$MODE" = batch ]; then
     # a batch checker verdict, read from a trusted batch-check run by tools/batch_verdicts.sh (attempt 3: never re-run)
-    if [ ! -s "$ROOT/batch/$ID/verdict.json" ]; then
+    if [[ -n ${OMA_ORDER_TICKET:-} && -s $OMA_ORDER_TICKET ]]; then
+      # Use the same snapshot that allowed other problems past this lease.
+      mkdir -p "$W/artifact" && cp -- "$OMA_ORDER_TICKET" "$W/artifact/verdict.json" &&
+        jq -er '.batch.pr' "$W/artifact/verdict.json" > "$W/artifact/pr.txt" || return 1
+    elif [ ! -s "$ROOT/batch/$ID/verdict.json" ]; then
       missing_batch_verdict "$ID" "$SHA" "$ATT" "$URL" "$TITLE"   # tools/merger_order.sh: retry, acknowledge or release
       return 0
+    else
+      cp -r "$ROOT/batch/$ID" "$W/artifact" || return 1
     fi
-    cp -r "$ROOT/batch/$ID" "$W/artifact" || return 1
   elif ! gh run download "$ID" --repo "$REPO" -n verdict -D "$W/artifact" >/dev/null 2>&1; then
     # not finished yet (left the in-progress list for a re-run or a queue) or no artifact: look again later, twice at
     # most (an artifact that is gone stays gone; the batch checker answers that head instead)
@@ -851,7 +890,7 @@ verdict() {  # $1 run id, $2 head sha, $3 attempt, $4 url, $5 old (1/0), $6 slot
   fi
   local VT0; VT0=$(date +%s)
   ( cd "$W" && VERDICT_MODE="$MODE" OMA_GONE_DIR="$ROOT/gone-prs" RELINT="$W/relint.json" RUN_ID="$ID" RUN_ATTEMPT="$ATT" HEAD_SHA="$SHA" RUN_URL="$URL" REMERGE="$RM" \
-      OMA_SITE_YIELD_DIR="$ROOT/siteyield" timeout 900 bash "$B/tools/verdict_one.sh" ) > "$W/log.txt" 2>&1
+      OMA_SITE_YIELD_DIR="$ROOT/siteyield" timeout 1200 bash "$B/tools/verdict_one.sh" ) > "$W/log.txt" 2>&1
   local RC=$? SUM VT; VT=$(( $(date +%s) - VT0 ))
   # GitHub health for the dispatcher's back-off (tools/merger_backoff.sh)
   if declare -F github_backoff_record >/dev/null; then github_backoff_record "$RC" "$W/log.txt" || true; fi
@@ -911,6 +950,7 @@ refresh
 configure_durable_writer || exit 1
 if [[ -z ${MERGER_RESUME:-} ]]; then
   state_load || { echo "merger: checkpoint restore failed, leaving saved state intact" >&2; exit 1; }
+  rm -f /tmp/oma-last-group-push.ordinary || exit 1
   # A previous runner can have published after its last checkpoint. Start the
   # spacing clock after we have exclusive ownership, even if it died on push.
   if [[ -r "$ROOT/base/.github/merger-writer-handoff" || -s "$ROOT/writer-receipt.cursor" ]]; then
@@ -942,15 +982,34 @@ SPARSE_MAXS=$(review_slot_budget "$ROOT/base" "${FREE:-0}" "$SZ") && (( SPARSE_M
   echo "merger: disk for $SPARSE_MAXS sparse slots (full-copy estimate $MAXS)"; MAXS=$SPARSE_MAXS; }
 [ "$SLOTS" -gt "$MAXS" ] && { echo "merger: disk for $MAXS slots only (copy of main ${SZ} MB, ${FREE} MB free)"; SLOTS=$MAXS; }
 echo "merger: $SLOTS slots"
-start_durable_writer() {
-  local dir="$ROOT/writer-private" tmp
-  [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]] || return 0
+prepare_writer_checkout() {
+  local dir=$1 tmp
   if [[ ! -d $dir/base/.git ]]; then
     review_disk_fits "$SZ" || return 1
     tmp=$(mktemp -d "$ROOT/writer-copy.XXXXXXXX") || return 1
-    if ! ( flock -s -w 20 7 && cp -a "$ROOT/base" "$tmp/base" ) 7>>"$ROOT/base.lock" || ! mv "$tmp" "$dir"; then
+    if ! (
+      mkdir -p "$tmp/base" || exit 1
+      ( flock -s -w 20 7 && cp -a "$ROOT/base/.git" "$tmp/base/.git" ) 7>>"$ROOT/base.lock" || exit 1
+      # Build a new index on this filesystem. Copying a populated index and its
+      # worktree invalidates the recorded file stats for the entire proof tree.
+      rm -f -- "$tmp/base/.git/index" "$tmp/base/.git/index.lock" "$tmp/base/.git/shallow.lock" || exit 1
+      timeout -k 10 180 git -C "$tmp/base" sparse-checkout set --no-cone '/*' '!/proofs/' &&
+        timeout -k 10 180 git -C "$tmp/base" reset --hard -q HEAD || exit 1
+      mv "$tmp" "$dir"
+    ); then
       rm -rf -- "$tmp"; return 1
     fi
+  fi
+}
+start_durable_writer() {
+  local dir="$ROOT/writer-sparse" replacement="$ROOT/writer-sparse-recovery"
+  [[ ${OMA_DEDICATED_WRITER_STORE:-} == 1 && -n ${OMA_WRITER_PG_URL:-} ]] || return 0
+  # One replacement per runner. If disk is tight or the replacement also
+  # gets stuck, the marked checkout reconciles and returns unstaged reviews.
+  if [[ -e $dir/fetch-lock-seen ]] && prepare_writer_checkout "$replacement"; then
+    dir=$replacement
+  else
+    prepare_writer_checkout "$dir" || return 1
   fi
   # The store connection belongs to the trusted merger and its verdicts only.
   # This publisher process has private refs, index, tree and scratch files.
@@ -1180,8 +1239,6 @@ slow_poll() {
     # community problem proposals (tools/proposal_vote.py) and review reports (tools/review_vote.py): the tallies run here every 30 minutes, because the separate
     # proposals.yml schedule waits behind the proof checks in the runner queue and its scheduled runs were never started
     # (29 Nov). Same trusted rules: it reads the proposed file through the API and never runs pull request code.
-    # Physics proposals and physics review reports too when the job has PHYSICS_PROPOSALS=1 (backlog.yml passes the
-    # repository variable): without it, the 30 Nov physics proposals waited for proposals.yml's rare runs.
     # Review reports run first, with their own time limit (30 Nov: one `timeout 900` for all three cut review_vote.py
     # every pass, and its block-buffered output was lost with it). review_vote stops by itself after MAX_SECONDS and
     # reads reports that can be decided now first. `-u` because -I ignores PYTHONUNBUFFERED; `sed -u` for live lines.
@@ -1191,8 +1248,7 @@ slow_poll() {
       ( GH_TOKEN="$GH_TOKEN_BASE" REPO="$REPO" PYTHONUNBUFFERED=1 timeout 1560 flock -n "$ROOT/proposals.lock" sh -c '
           [ -f "$0/base/tools/review_vote.py" ] && REVIEW_VOTE_STATE="$0/review_vote_state.json" MAX_SECONDS=1200 timeout 1260 python3 -I -u "$0/base/tools/review_vote.py" 2>&1 | sed -u "s/^/reviews: /"
           timeout 300 sh -c '"'"'
-            python3 -I -u "$0/base/tools/proposal_vote.py" 2>&1 | sed -u "s/^/proposals: /"
-            [ "${PHYSICS_PROPOSALS:-}" = 1 ] && [ -f "$0/base/tools/physics_review_vote.py" ] && python3 -I -u "$0/base/tools/physics_review_vote.py" 2>&1 | sed -u "s/^/physics reviews: /"'"'"' "$0"' "$ROOT" ) &
+            python3 -I -u "$0/base/tools/proposal_vote.py" 2>&1 | sed -u "s/^/proposals: /"'"'"' "$0"' "$ROOT" ) &
     fi
     # backlog: only when no pass is running and with budget to spare for the verdicts; every 15 minutes while the
     # verdict queue is empty, and at least once an hour otherwise (29 Nov: the queue never empties at ~14,000 pull
@@ -1254,8 +1310,7 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       echo "merger: takeover asked on main: handing over to the newer job"; break
     fi
     if [ "$(sha1sum "$SELF" | cut -d' ' -f1)" != "$SELF_SHA" ] ||
-       { [[ -n ${OMA_WRITER_PG_URL:-} && ${OMA_DEDICATED_WRITER_STORE:-} != 1 ]] &&
-         grep -qE '^use ' "$ROOT/base/.github/merger-dedicated-writer" 2>/dev/null; }; then
+       [[ ${WRITER_REQUESTED:-0} == 1 && ${OMA_DEDICATED_WRITER_STORE:-} != 1 ]]; then
       echo "merger: new version on main, restarting in place"
       # Checkpoints keep running during the drain. The dispatcher admits no new rows here.
       if ! (printf '%s\n' "${QL[@]:$QI}" | awk 'NF' > queue.tmp && mv queue.tmp queue.tsv); then
@@ -1370,6 +1425,10 @@ while [ "$(date -u +%s)" -lt "$END" ]; do
       QI=$((QI - 1)); ORDER_ADMIT_AFTER=$((NOW + 30))
       echo "$(date -u +%H:%M:%S) review admission deferred: unable to mark the run in progress" >> "$ROOT/merger_out.txt"
       break
+    fi
+    if [[ $OMA_ORDER_MODE != off && $MODE == batch && $ATT == 3 && $CONC == success && -s $ROOT/batch/$ID/order.json ]] &&
+        canonical_batch_identity "$ID" "$SHA" "$URL" "$TITLE"; then
+      pin_batch_verdict "$ROOT/batch/$ID" "$ID" "$SHA" "$UPD" "${TITLE#batch #}"
     fi
     # Clear the previous occupant's marker before the child can be counted.
     rm -f -- "$ROOT/work_$i/writer-waiting"

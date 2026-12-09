@@ -43,6 +43,5 @@ private theorem image_bounds (P : ℤ[X]) (m p : ℕ) [NeZero m] [NeZero p] :
 
 theorem OMA.solution : type_of% @OMA.S_mo_432164.main := by
   refine ⟨image_bounds, 1 + 2 * X^3, 2, 2, Nat.prime_two, by decide, ?_⟩
-  simp only [unitsInImage, imageSet, Polynomial.eval₂_add, Polynomial.eval₂_one,
-    Polynomial.eval₂_mul, Polynomial.eval₂_ofNat, Polynomial.eval₂_pow, Polynomial.eval₂_X]
+  simp [unitsInImage, imageSet]
   decide

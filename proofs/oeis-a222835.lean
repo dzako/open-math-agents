@@ -1,5 +1,7 @@
 import OMAStatements.S_oeis_a222835
 
+-- Incumbent credited to @jleguina.
+
 namespace OMA.S_oeis_a222835
 
 open PowerSeries Finset
@@ -990,65 +992,73 @@ def cell (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) : ℕ :=
   | none => ((((LN.getD (r 0).val []).getD (r 1).val []).getD (r 2).val []).getD (r 3).val []).getD (r 4).val 0
   | some p => (((((((((LS.getD (p 0).val []).getD (p 1).val []).getD (p 2).val []).getD (p 3).val []).getD (p 4).val []).getD (r 0).val []).getD (r 1).val []).getD (r 2).val []).getD (r 3).val []).getD (r 4).val 0
 
+private abbrev TransitionTable := Option (Fin 5 → Fin 4) → (Fin 5 → Fin 4) → ℕ → ℕ
+
+private def renamedTable (next : TransitionTable)
+    (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
+  match q with
+  | none => next none r c
+  | some p => next (some (renP c p r).1) (renP c p r).2 c
+
 /-- W(1) as a table. -/
 def tab1 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
   cell q r / 2048 ^ c % 2048
 
 /-- W(1) read at the renamed pair. -/
-def tabc1 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab1 none r c
-  | some p => tab1 (some (renP c p r).1) (renP c p r).2 c
+def tabc1 : TransitionTable := renamedTable tab1
 
 /-- W(2) as a table. -/
 def tab2 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
   cell q r / 2048 ^ (5 + c) % 2048
 
 /-- W(2) read at the renamed pair. -/
-def tabc2 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab2 none r c
-  | some p => tab2 (some (renP c p r).1) (renP c p r).2 c
+def tabc2 : TransitionTable := renamedTable tab2
 
 /-- W(3) as a table. -/
 def tab3 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
   cell q r / 2048 ^ (10 + c) % 2048
 
 /-- W(3) read at the renamed pair. -/
-def tabc3 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab3 none r c
-  | some p => tab3 (some (renP c p r).1) (renP c p r).2 c
+def tabc3 : TransitionTable := renamedTable tab3
 
 /-- W(4) as a table. -/
 def tab4 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
   cell q r / 2048 ^ (15 + c) % 2048
 
 /-- W(4) read at the renamed pair. -/
-def tabc4 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab4 none r c
-  | some p => tab4 (some (renP c p r).1) (renP c p r).2 c
+def tabc4 : TransitionTable := renamedTable tab4
 
 /-- W(5) as a table. -/
 def tab5 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
   cell q r / 2048 ^ (20 + c) % 2048
 
 /-- W(5) read at the renamed pair. -/
-def tabc5 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab5 none r c
-  | some p => tab5 (some (renP c p r).1) (renP c p r).2 c
+def tabc5 : TransitionTable := renamedTable tab5
 
 /-- W(6) as a table. -/
 def tab6 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
   cell q r / 2048 ^ (25 + c) % 2048
 
 /-- W(6) read at the renamed pair. -/
-def tabc6 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) : ℕ :=
-  match q with
-  | none => tab6 none r c
-  | some p => tab6 (some (renP c p r).1) (renP c p r).2 c
+def tabc6 : TransitionTable := renamedTable tab6
+
+private abbrev CheckInitial (prev next : TransitionTable) : Prop :=
+  ∀ y1 y2 y3 y4 y5 : Fin 4,
+    Tp prev none ![y1, y2, y3, y4, y5] 0 = next none ![y1, y2, y3, y4, y5] 0
+
+private abbrev CheckCanonical (prev next : TransitionTable) : Prop :=
+  ∀ c : Fin 5, ∀ y1 : Fin 4,
+    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
+    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
+    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
+    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
+    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
+    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
+    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
+    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
+    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
+    ∀ y5 : Fin 4, dB1 p4 y5 = true →
+    Tp prev (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = next (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val
 
 set_option maxHeartbeats 4000000 in
 set_option synthInstance.maxSize 1024 in
@@ -1056,106 +1066,14 @@ lemma checks_all :
     (∀ c : Fin 5, ∀ p1 : Fin 4, p1.val < c.val → ∀ p2 : Fin 4, p2.val < c.val → ∀ p3 : Fin 4, p3.val < c.val → ∀ p4 : Fin 4, p4.val < c.val → ∀ p5 : Fin 4, p5.val < c.val →
     (∀ j, ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 j).val < c.val) ∧
       ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val = 0 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val ≤ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val + 1 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 2).val ≤ max ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val + 1 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 3).val ≤ max (max ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val) ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 2).val + 1 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 4).val ≤ max (max (max ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val) ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 2).val) ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 3).val + 1) ∧
-    (∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp W0f none ![y1, y2, y3, y4, y5] 0 = tab1 none ![y1, y2, y3, y4, y5] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp W0f (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab1 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val) ∧
-    (∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc1 none ![y1, y2, y3, y4, y5] 0 = tab2 none ![y1, y2, y3, y4, y5] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc1 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab2 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val) ∧
-    (∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc2 none ![y1, y2, y3, y4, y5] 0 = tab3 none ![y1, y2, y3, y4, y5] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc2 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab3 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val) ∧
-    (∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc3 none ![y1, y2, y3, y4, y5] 0 = tab4 none ![y1, y2, y3, y4, y5] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc3 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab4 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val) ∧
-    (∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc4 none ![y1, y2, y3, y4, y5] 0 = tab5 none ![y1, y2, y3, y4, y5] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc4 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab5 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val) ∧
-    (∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc5 none ![y1, y2, y3, y4, y5] 0 = tab6 none ![y1, y2, y3, y4, y5] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc5 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab6 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val) ∧
-    (∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc6 none ![y1, y2, y3, y4, y5] 0 =
-      2 * tabc6 none ![y1, y2, y3, y4, y5] 0 + 2 * tabc4 none ![y1, y2, y3, y4, y5] 0 + tabc3 none ![y1, y2, y3, y4, y5] 0) ∧
-    (∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc6 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val =
-      2 * tabc6 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val + 2 * tabc4 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val + tabc3 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val) ∧
+    CheckInitial W0f tab1 ∧ CheckCanonical W0f tab1 ∧
+    CheckInitial tabc1 tab2 ∧ CheckCanonical tabc1 tab2 ∧
+    CheckInitial tabc2 tab3 ∧ CheckCanonical tabc2 tab3 ∧
+    CheckInitial tabc3 tab4 ∧ CheckCanonical tabc3 tab4 ∧
+    CheckInitial tabc4 tab5 ∧ CheckCanonical tabc4 tab5 ∧
+    CheckInitial tabc5 tab6 ∧ CheckCanonical tabc5 tab6 ∧
+    CheckInitial tabc6 (fun q r c => 2 * tabc6 q r c + 2 * tabc4 q r c + tabc3 q r c) ∧
+    CheckCanonical tabc6 (fun q r c => 2 * tabc6 q r c + 2 * tabc4 q r c + tabc3 q r c) ∧
     (∑ x : Fin 4, ∑ y : Fin 4, ∑ z : Fin 4, ∑ u : Fin 4, ∑ v : Fin 4, W0f none ![x, y, z, u, v] 0 = 19) ∧
     (∑ x : Fin 4, ∑ y : Fin 4, ∑ z : Fin 4, ∑ u : Fin 4, ∑ v : Fin 4, tabc1 none ![x, y, z, u, v] 0 = 384) ∧
     (∑ x : Fin 4, ∑ y : Fin 4, ∑ z : Fin 4, ∑ u : Fin 4, ∑ v : Fin 4, tabc2 none ![x, y, z, u, v] 0 = 648) ∧
@@ -1201,119 +1119,33 @@ lemma canon_idemP : ∀ c : Fin 5, ∀ p1 : Fin 4, p1.val < c.val → ∀ p2 : F
     (∀ j, ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 j).val < c.val) ∧
       ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val = 0 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val ≤ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val + 1 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 2).val ≤ max ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val + 1 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 3).val ≤ max (max ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val) ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 2).val + 1 ∧ ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 4).val ≤ max (max (max ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 0).val ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 1).val) ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 2).val) ((renP c.val ![p1, p2, p3, p4, p5] ![p1, p2, p3, p4, p5]).1 3).val + 1 := checks_all.1
 
-lemma checkN1 : ∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp W0f none ![y1, y2, y3, y4, y5] 0 = tab1 none ![y1, y2, y3, y4, y5] 0 := checks_all.2.1
+lemma checkN1 : CheckInitial W0f tab1 := checks_all.2.1
 
-lemma checkS1 : ∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp W0f (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab1 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val := checks_all.2.2.1
+lemma checkS1 : CheckCanonical W0f tab1 := checks_all.2.2.1
 
-lemma checkN2 : ∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc1 none ![y1, y2, y3, y4, y5] 0 = tab2 none ![y1, y2, y3, y4, y5] 0 := checks_all.2.2.2.1
+lemma checkN2 : CheckInitial tabc1 tab2 := checks_all.2.2.2.1
 
-lemma checkS2 : ∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc1 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab2 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val := checks_all.2.2.2.2.1
+lemma checkS2 : CheckCanonical tabc1 tab2 := checks_all.2.2.2.2.1
 
-lemma checkN3 : ∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc2 none ![y1, y2, y3, y4, y5] 0 = tab3 none ![y1, y2, y3, y4, y5] 0 := checks_all.2.2.2.2.2.1
+lemma checkN3 : CheckInitial tabc2 tab3 := checks_all.2.2.2.2.2.1
 
-lemma checkS3 : ∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc2 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab3 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val := checks_all.2.2.2.2.2.2.1
+lemma checkS3 : CheckCanonical tabc2 tab3 := checks_all.2.2.2.2.2.2.1
 
-lemma checkN4 : ∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc3 none ![y1, y2, y3, y4, y5] 0 = tab4 none ![y1, y2, y3, y4, y5] 0 := checks_all.2.2.2.2.2.2.2.1
+lemma checkN4 : CheckInitial tabc3 tab4 := checks_all.2.2.2.2.2.2.2.1
 
-lemma checkS4 : ∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc3 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab4 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val := checks_all.2.2.2.2.2.2.2.2.1
+lemma checkS4 : CheckCanonical tabc3 tab4 := checks_all.2.2.2.2.2.2.2.2.1
 
-lemma checkN5 : ∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc4 none ![y1, y2, y3, y4, y5] 0 = tab5 none ![y1, y2, y3, y4, y5] 0 := checks_all.2.2.2.2.2.2.2.2.2.1
+lemma checkN5 : CheckInitial tabc4 tab5 := checks_all.2.2.2.2.2.2.2.2.2.1
 
-lemma checkS5 : ∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc4 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab5 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val := checks_all.2.2.2.2.2.2.2.2.2.2.1
+lemma checkS5 : CheckCanonical tabc4 tab5 := checks_all.2.2.2.2.2.2.2.2.2.2.1
 
-lemma checkN6 : ∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc5 none ![y1, y2, y3, y4, y5] 0 = tab6 none ![y1, y2, y3, y4, y5] 0 := checks_all.2.2.2.2.2.2.2.2.2.2.2.1
+lemma checkN6 : CheckInitial tabc5 tab6 := checks_all.2.2.2.2.2.2.2.2.2.2.2.1
 
-lemma checkS6 : ∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc5 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val = tab6 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val := checks_all.2.2.2.2.2.2.2.2.2.2.2.2.1
+lemma checkS6 : CheckCanonical tabc5 tab6 := checks_all.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-lemma checkN_rel : ∀ y1 y2 y3 y4 y5 : Fin 4,
-    Tp tabc6 none ![y1, y2, y3, y4, y5] 0 =
-      2 * tabc6 none ![y1, y2, y3, y4, y5] 0 + 2 * tabc4 none ![y1, y2, y3, y4, y5] 0 + tabc3 none ![y1, y2, y3, y4, y5] 0 := checks_all.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+lemma checkN_rel : CheckInitial tabc6 (fun q r c => 2 * tabc6 q r c + 2 * tabc4 q r c + tabc3 q r c) := checks_all.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
-lemma checkS_rel : ∀ c : Fin 5, ∀ y1 : Fin 4,
-    ∀ p1 : Fin 4, p1.val < c.val → p1.val = 0 →
-    ∀ p2 : Fin 4, p2.val < c.val → p2.val ≤ p1.val + 1 →
-    ∀ p3 : Fin 4, p3.val < c.val → p3.val ≤ max p1.val p2.val + 1 →
-    ∀ p4 : Fin 4, p4.val < c.val → p4.val ≤ max (max p1.val p2.val) p3.val + 1 →
-    ∀ p5 : Fin 4, p5.val < c.val → p5.val ≤ max (max (max p1.val p2.val) p3.val) p4.val + 1 →
-    rowNe p1 p2 p3 p4 p5 = true → dB1 p2 y1 = true →
-    ∀ y2 : Fin 4, dB2 p1 p3 y2 = true →
-    ∀ y3 : Fin 4, dB2 p2 p4 y3 = true →
-    ∀ y4 : Fin 4, dB2 p3 p5 y4 = true →
-    ∀ y5 : Fin 4, dB1 p4 y5 = true →
-    Tp tabc6 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val =
-      2 * tabc6 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val + 2 * tabc4 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val + tabc3 (some ![p1, p2, p3, p4, p5]) ![y1, y2, y3, y4, y5] c.val := checks_all.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+lemma checkS_rel : CheckCanonical tabc6 (fun q r c => 2 * tabc6 q r c + 2 * tabc4 q r c + tabc3 q r c) := checks_all.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 lemma sum1 : ∑ x : Fin 4, ∑ y : Fin 4, ∑ z : Fin 4, ∑ u : Fin 4, ∑ v : Fin 4, W0f none ![x, y, z, u, v] 0 = 19 := checks_all.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
@@ -1335,141 +1167,67 @@ lemma canon_idemP' (c : ℕ) (hc : c ≤ 4) (p r : Fin 5 → Fin 4) (hp : ∀ j,
   rw [← row_eta p] at h
   exact h
 
-lemma W_1 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 1 q r c = tabc1 q r c := by
+private lemma W_table_step (n : ℕ) (prev next : TransitionTable)
+    (initial : CheckInitial prev next) (canonical : CheckCanonical prev next)
+    (ih : ∀ q r c, c ≤ 4 →
+      (∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) →
+      (q = none → c = 0) → W n q r c = prev q r c)
+    (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) :
+    W (n + 1) q r c = renamedTable next q r c := by
+  have step (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) :
+      W (n + 1) q r c = Tp prev q r c := by
+    rw [W_succT n, T_congr _ prev q r c
+      (fun s hs => ih _ s _ (newcB_le c hc r) (inv_next c q r s hs) (fun h => by cases h)),
+      T_eq_Tp]
   rcases q with _ | p
-  · rw [W_succT _ none r c,
-      T_congr _ W0f none r c (fun s _ => W_zero' _ s _)]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checkN1 (r 0) (r 1) (r 2) (r 3) (r 4)
+  · change W (n + 1) none r c = next none r c
+    rw [step, hn rfl, row_eta r]
+    exact initial (r 0) (r 1) (r 2) (r 3) (r 4)
   · have hp := hq p rfl
     obtain ⟨hlt, h0, h1, h2, h3, h4⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 1 c p r]
-    show W 1 (some (renP c p r).1) (renP c p r).2 c = tab1 (some (renP c p r).1) (renP c p r).2 c
+    have hb := (ren_reach c p r).trans hp.2
+    rw [← W_renP (n + 1) c p r]
+    change W (n + 1) (some (renP c p r).1) (renP c p r).2 c =
+      next (some (renP c p r).1) (renP c p r).2 c
     generalize renP c p r = x at hlt h0 h1 h2 h3 h4 hb ⊢
-    rw [W_succT _ (some x.1) x.2 c,
-      T_congr _ W0f (some x.1) x.2 c (fun s _ => W_zero' _ s _)]
     simp only [belowB, Bool.and_eq_true] at hb
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checkS1 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) h0 (x.1 1) (hlt 1) h1 (x.1 2) (hlt 2) h2 (x.1 3) (hlt 3) h3 (x.1 4) (hlt 4) h4 hb.1.1.1.1.1 hb.1.1.1.1.2 (x.2 1) hb.1.1.1.2 (x.2 2) hb.1.1.2 (x.2 3) hb.1.2 (x.2 4) hb.2
+    rw [step, row_eta x.1, row_eta x.2]
+    exact canonical ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) h0 (x.1 1) (hlt 1) h1
+      (x.1 2) (hlt 2) h2 (x.1 3) (hlt 3) h3 (x.1 4) (hlt 4) h4
+      hb.1.1.1.1.1 hb.1.1.1.1.2 (x.2 1) hb.1.1.1.2 (x.2 2) hb.1.1.2
+      (x.2 3) hb.1.2 (x.2 4) hb.2
+
+lemma W_1 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 1 q r c = tabc1 q r c :=
+  W_table_step 0 W0f tab1 checkN1 checkS1 (fun q r c _ _ _ => W_zero' q r c) q r c hc hq hn
 
 lemma W_2 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 2 q r c = tabc2 q r c := by
-  rcases q with _ | p
-  · rw [show W 2 none r c = W (1 + 1) none r c from rfl, W_succT _ none r c,
-      T_congr _ tabc1 none r c
-        (fun s hs => W_1 _ s _ (newcB_le c hc r) (inv_next c none r s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checkN2 (r 0) (r 1) (r 2) (r 3) (r 4)
-  · have hp := hq p rfl
-    obtain ⟨hlt, h0, h1, h2, h3, h4⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 2 c p r]
-    show W 2 (some (renP c p r).1) (renP c p r).2 c = tab2 (some (renP c p r).1) (renP c p r).2 c
-    generalize renP c p r = x at hlt h0 h1 h2 h3 h4 hb ⊢
-    rw [show W 2 (some x.1) x.2 c = W (1 + 1) (some x.1) x.2 c from rfl, W_succT _ (some x.1) x.2 c,
-      T_congr _ tabc1 (some x.1) x.2 c
-        (fun s hs => W_1 _ s _ (newcB_le c hc x.2) (inv_next c (some x.1) x.2 s hs) (fun h => by cases h))]
-    simp only [belowB, Bool.and_eq_true] at hb
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checkS2 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) h0 (x.1 1) (hlt 1) h1 (x.1 2) (hlt 2) h2 (x.1 3) (hlt 3) h3 (x.1 4) (hlt 4) h4 hb.1.1.1.1.1 hb.1.1.1.1.2 (x.2 1) hb.1.1.1.2 (x.2 2) hb.1.1.2 (x.2 3) hb.1.2 (x.2 4) hb.2
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 2 q r c = tabc2 q r c :=
+  W_table_step 1 tabc1 tab2 checkN2 checkS2 W_1 q r c hc hq hn
 
 lemma W_3 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 3 q r c = tabc3 q r c := by
-  rcases q with _ | p
-  · rw [show W 3 none r c = W (2 + 1) none r c from rfl, W_succT _ none r c,
-      T_congr _ tabc2 none r c
-        (fun s hs => W_2 _ s _ (newcB_le c hc r) (inv_next c none r s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checkN3 (r 0) (r 1) (r 2) (r 3) (r 4)
-  · have hp := hq p rfl
-    obtain ⟨hlt, h0, h1, h2, h3, h4⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 3 c p r]
-    show W 3 (some (renP c p r).1) (renP c p r).2 c = tab3 (some (renP c p r).1) (renP c p r).2 c
-    generalize renP c p r = x at hlt h0 h1 h2 h3 h4 hb ⊢
-    rw [show W 3 (some x.1) x.2 c = W (2 + 1) (some x.1) x.2 c from rfl, W_succT _ (some x.1) x.2 c,
-      T_congr _ tabc2 (some x.1) x.2 c
-        (fun s hs => W_2 _ s _ (newcB_le c hc x.2) (inv_next c (some x.1) x.2 s hs) (fun h => by cases h))]
-    simp only [belowB, Bool.and_eq_true] at hb
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checkS3 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) h0 (x.1 1) (hlt 1) h1 (x.1 2) (hlt 2) h2 (x.1 3) (hlt 3) h3 (x.1 4) (hlt 4) h4 hb.1.1.1.1.1 hb.1.1.1.1.2 (x.2 1) hb.1.1.1.2 (x.2 2) hb.1.1.2 (x.2 3) hb.1.2 (x.2 4) hb.2
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 3 q r c = tabc3 q r c :=
+  W_table_step 2 tabc2 tab3 checkN3 checkS3 W_2 q r c hc hq hn
 
 lemma W_4 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 4 q r c = tabc4 q r c := by
-  rcases q with _ | p
-  · rw [show W 4 none r c = W (3 + 1) none r c from rfl, W_succT _ none r c,
-      T_congr _ tabc3 none r c
-        (fun s hs => W_3 _ s _ (newcB_le c hc r) (inv_next c none r s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checkN4 (r 0) (r 1) (r 2) (r 3) (r 4)
-  · have hp := hq p rfl
-    obtain ⟨hlt, h0, h1, h2, h3, h4⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 4 c p r]
-    show W 4 (some (renP c p r).1) (renP c p r).2 c = tab4 (some (renP c p r).1) (renP c p r).2 c
-    generalize renP c p r = x at hlt h0 h1 h2 h3 h4 hb ⊢
-    rw [show W 4 (some x.1) x.2 c = W (3 + 1) (some x.1) x.2 c from rfl, W_succT _ (some x.1) x.2 c,
-      T_congr _ tabc3 (some x.1) x.2 c
-        (fun s hs => W_3 _ s _ (newcB_le c hc x.2) (inv_next c (some x.1) x.2 s hs) (fun h => by cases h))]
-    simp only [belowB, Bool.and_eq_true] at hb
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checkS4 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) h0 (x.1 1) (hlt 1) h1 (x.1 2) (hlt 2) h2 (x.1 3) (hlt 3) h3 (x.1 4) (hlt 4) h4 hb.1.1.1.1.1 hb.1.1.1.1.2 (x.2 1) hb.1.1.1.2 (x.2 2) hb.1.1.2 (x.2 3) hb.1.2 (x.2 4) hb.2
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 4 q r c = tabc4 q r c :=
+  W_table_step 3 tabc3 tab4 checkN4 checkS4 W_3 q r c hc hq hn
 
 lemma W_5 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 5 q r c = tabc5 q r c := by
-  rcases q with _ | p
-  · rw [show W 5 none r c = W (4 + 1) none r c from rfl, W_succT _ none r c,
-      T_congr _ tabc4 none r c
-        (fun s hs => W_4 _ s _ (newcB_le c hc r) (inv_next c none r s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checkN5 (r 0) (r 1) (r 2) (r 3) (r 4)
-  · have hp := hq p rfl
-    obtain ⟨hlt, h0, h1, h2, h3, h4⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 5 c p r]
-    show W 5 (some (renP c p r).1) (renP c p r).2 c = tab5 (some (renP c p r).1) (renP c p r).2 c
-    generalize renP c p r = x at hlt h0 h1 h2 h3 h4 hb ⊢
-    rw [show W 5 (some x.1) x.2 c = W (4 + 1) (some x.1) x.2 c from rfl, W_succT _ (some x.1) x.2 c,
-      T_congr _ tabc4 (some x.1) x.2 c
-        (fun s hs => W_4 _ s _ (newcB_le c hc x.2) (inv_next c (some x.1) x.2 s hs) (fun h => by cases h))]
-    simp only [belowB, Bool.and_eq_true] at hb
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checkS5 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) h0 (x.1 1) (hlt 1) h1 (x.1 2) (hlt 2) h2 (x.1 3) (hlt 3) h3 (x.1 4) (hlt 4) h4 hb.1.1.1.1.1 hb.1.1.1.1.2 (x.2 1) hb.1.1.1.2 (x.2 2) hb.1.1.2 (x.2 3) hb.1.2 (x.2 4) hb.2
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 5 q r c = tabc5 q r c :=
+  W_table_step 4 tabc4 tab5 checkN5 checkS5 W_4 q r c hc hq hn
 
 lemma W_6 (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ) (hc : c ≤ 4)
-    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) (hn : q = none → c = 0) :
-    W 6 q r c = tabc6 q r c := by
-  rcases q with _ | p
-  · rw [show W 6 none r c = W (5 + 1) none r c from rfl, W_succT _ none r c,
-      T_congr _ tabc5 none r c
-        (fun s hs => W_5 _ s _ (newcB_le c hc r) (inv_next c none r s hs) (fun h => by cases h))]
-    rw [T_eq_Tp, row_eta r]
-    rw [hn rfl]
-    exact checkN6 (r 0) (r 1) (r 2) (r 3) (r 4)
-  · have hp := hq p rfl
-    obtain ⟨hlt, h0, h1, h2, h3, h4⟩ := canon_idemP' c hc p r hp.1
-    have hb : belowB (renP c p r).1 (renP c p r).2 = true := (ren_reach c p r).trans hp.2
-    rw [← W_renP 6 c p r]
-    show W 6 (some (renP c p r).1) (renP c p r).2 c = tab6 (some (renP c p r).1) (renP c p r).2 c
-    generalize renP c p r = x at hlt h0 h1 h2 h3 h4 hb ⊢
-    rw [show W 6 (some x.1) x.2 c = W (5 + 1) (some x.1) x.2 c from rfl, W_succT _ (some x.1) x.2 c,
-      T_congr _ tabc5 (some x.1) x.2 c
-        (fun s hs => W_5 _ s _ (newcB_le c hc x.2) (inv_next c (some x.1) x.2 s hs) (fun h => by cases h))]
-    simp only [belowB, Bool.and_eq_true] at hb
-    rw [T_eq_Tp, row_eta x.1, row_eta x.2]
-    exact checkS6 ⟨c, by omega⟩ (x.2 0) (x.1 0) (hlt 0) h0 (x.1 1) (hlt 1) h1 (x.1 2) (hlt 2) h2 (x.1 3) (hlt 3) h3 (x.1 4) (hlt 4) h4 hb.1.1.1.1.1 hb.1.1.1.1.2 (x.2 1) hb.1.1.1.2 (x.2 2) hb.1.1.2 (x.2 3) hb.1.2 (x.2 4) hb.2
+    (hq : ∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true)
+    (hn : q = none → c = 0) : W 6 q r c = tabc6 q r c :=
+  W_table_step 5 tabc5 tab6 checkN6 checkS6 W_5 q r c hc hq hn
 
 lemma W_rec (n : ℕ) : ∀ (q : Option (Fin 5 → Fin 4)) (r : Fin 5 → Fin 4) (c : ℕ), c ≤ 4 →
     (∀ p, q = some p → (∀ j, (p j).val < c) ∧ belowB p r = true) →

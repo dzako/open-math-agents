@@ -30,10 +30,9 @@ theorem reachA (a : ℤ) : (X ⊔ Y).Reachable (.inl a) (.inl 0) := by
         exact e3.reachable.trans (e4.reachable.trans (e1.reachable.trans e2.reachable))
       · rfl
       · exact e1.reachable.trans e2.reachable
-    · have h1 : (X ⊔ Y).Adj (.inl a) (.inr ((4 - a) / 2)) := by simp [X, Y, rx, ry]
-      have h2 : (X ⊔ Y).Adj (.inr ((4 - a) / 2)) (.inl ((4 - a) / 2 / 2)) := by
-        simp [X, Y, rx, ry]
-      exact h1.reachable.trans (h2.reachable.trans (ih _ (by omega) _ rfl))
+    · exact (by simp [X, Y, rx, ry] : (X ⊔ Y).Adj (.inl a) (.inr ((4 - a) / 2))).reachable.trans
+        ((by simp [X, Y, rx, ry] : (X ⊔ Y).Adj (.inr ((4 - a) / 2)) (.inl ((4 - a) / 2 / 2))).reachable.trans
+          (ih _ (by omega) _ rfl))
 
 end OMA.P_mo_331510
 
@@ -60,18 +59,15 @@ theorem OMA.solution : type_of% @OMA.S_mo_331510.main := by
       · rw [show ((X ⊔ Y) \ X).neighborSet (.inr a) = {.inl (4 - 2 * a), .inl (3 - 2 * a)} by
           ext (c | b) <;> simp [X, Y, rx, ry]; omega, Set.encard_pair (by simp)]
         rfl
-  · have hB (b : ℤ) : (X ⊔ Y).Reachable (.inr b) (.inl 0) :=
-      (show (X ⊔ Y).Adj (.inr b) (.inl (b / 2)) by simp [X, Y, rx, ry]).reachable.trans
-        (reachA _)
-    have hv : ∀ v, (X ⊔ Y).Reachable v (.inl 0) := by
+  · have hv : ∀ v, (X ⊔ Y).Reachable v (.inl 0) := by
       rintro (a | b)
       · exact reachA a
-      · exact hB b
+      · exact (show (X ⊔ Y).Adj (.inr b) (.inl (b / 2)) by simp [X, Y, rx, ry]).reachable.trans
+          (reachA _)
     exact (connected_iff _).2 ⟨fun u v => (hv u).trans (hv v).symm, ⟨.inl 0⟩⟩
   · intro h
-    have e1 : (X ⊔ Y).Adj (.inl 0) (.inr 2) := by simp [X, Y, rx, ry]
-    have e2 : (X ⊔ Y).Adj (.inr 2) (.inl 1) := by simp [X, Y, rx, ry]
-    have e3 : (X ⊔ Y).Adj (.inl 1) (.inr 1) := by simp [X, Y, rx, ry]
-    have e4 : (X ⊔ Y).Adj (.inr 1) (.inl 0) := by simp [X, Y, rx, ry]
-    exact h (Walk.cons e1 (Walk.cons e2 (Walk.cons e3 (Walk.cons e4 Walk.nil))))
+    have e : (X ⊔ Y).Adj (.inl 0) (.inr 2) ∧ (X ⊔ Y).Adj (.inr 2) (.inl 1) ∧
+        (X ⊔ Y).Adj (.inl 1) (.inr 1) ∧ (X ⊔ Y).Adj (.inr 1) (.inl 0) := by
+      simp [X, Y, rx, ry]
+    exact h (Walk.cons e.1 (Walk.cons e.2.1 (Walk.cons e.2.2.1 (Walk.cons e.2.2.2 Walk.nil))))
       (by simp [Walk.cons_isCycle_iff, Walk.cons_isPath_iff])

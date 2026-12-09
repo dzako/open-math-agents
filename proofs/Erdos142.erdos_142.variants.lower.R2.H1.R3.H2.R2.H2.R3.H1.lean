@@ -107,31 +107,11 @@ lemma chain5 (n X1 X2 X3 X4 X5 X6 : ℝ) (hn : 0 ≤ n)
     (s4 : X4 ^ 2 ≤ (n * (n * (n * (n * (n * (n * (n))))))) * X5)
     (s5 : X5 ^ 2 ≤ (n * (n * (n * (n * (n * (n * (n * (n)))))))) * X6)
     : X1 ^ 32 ≤ n ^ 150 * X6 := by
-  have e1 : X1 ^ 2 ≤ n ^ 4 * X2 := by
-    calc X1 ^ 2 ≤ (n * (n * (n * (n)))) * X2 := s1
-      _ = n ^ 4 * X2 := by ring
-  have e2 : (X1 ^ 2) ^ 2 ≤ n ^ 13 * X3 := by
-    calc (X1 ^ 2) ^ 2 ≤ (n ^ 4 * X2) ^ 2 := pow_le_pow_left₀ (sq_nonneg _) e1 2
-      _ = n ^ 8 * X2 ^ 2 := by ring
-      _ ≤ n ^ 8 * ((n * (n * (n * (n * (n))))) * X3) := mul_le_mul_of_nonneg_left s2 (pow_nonneg hn _)
-      _ = n ^ 13 * X3 := by ring
-  have e3 : ((X1 ^ 2) ^ 2) ^ 2 ≤ n ^ 32 * X4 := by
-    calc ((X1 ^ 2) ^ 2) ^ 2 ≤ (n ^ 13 * X3) ^ 2 := pow_le_pow_left₀ (sq_nonneg _) e2 2
-      _ = n ^ 26 * X3 ^ 2 := by ring
-      _ ≤ n ^ 26 * ((n * (n * (n * (n * (n * (n)))))) * X4) := mul_le_mul_of_nonneg_left s3 (pow_nonneg hn _)
-      _ = n ^ 32 * X4 := by ring
-  have e4 : (((X1 ^ 2) ^ 2) ^ 2) ^ 2 ≤ n ^ 71 * X5 := by
-    calc (((X1 ^ 2) ^ 2) ^ 2) ^ 2 ≤ (n ^ 32 * X4) ^ 2 := pow_le_pow_left₀ (sq_nonneg _) e3 2
-      _ = n ^ 64 * X4 ^ 2 := by ring
-      _ ≤ n ^ 64 * ((n * (n * (n * (n * (n * (n * (n))))))) * X5) := mul_le_mul_of_nonneg_left s4 (pow_nonneg hn _)
-      _ = n ^ 71 * X5 := by ring
-  have e5 : ((((X1 ^ 2) ^ 2) ^ 2) ^ 2) ^ 2 ≤ n ^ 150 * X6 := by
-    calc ((((X1 ^ 2) ^ 2) ^ 2) ^ 2) ^ 2 ≤ (n ^ 71 * X5) ^ 2 := pow_le_pow_left₀ (sq_nonneg _) e4 2
-      _ = n ^ 142 * X5 ^ 2 := by ring
-      _ ≤ n ^ 142 * ((n * (n * (n * (n * (n * (n * (n * (n)))))))) * X6) := mul_le_mul_of_nonneg_left s5 (pow_nonneg hn _)
-      _ = n ^ 150 * X6 := by ring
+  have q : ∀ {a b X Y c : ℝ}, 0 ≤ a → a ≤ b * X → X ^ 2 ≤ c * Y → a ^ 2 ≤ b ^ 2 * c * Y := by
+    intro a b X Y c ha h s; nlinarith [pow_le_pow_left₀ ha h 2, mul_le_mul_of_nonneg_left s (sq_nonneg b)]
   calc X1 ^ 32 = ((((X1 ^ 2) ^ 2) ^ 2) ^ 2) ^ 2 := by ring
-    _ ≤ _ := e5
+    _ ≤ _ := q (by positivity) (q (by positivity) (q (by positivity) (q (sq_nonneg X1) s1 s2) s3) s4) s5
+    _ = n ^ 150 * X6 := by ring
 
 set_option maxHeartbeats 4000000 in
 lemma box5 {Y : Type} [Fintype Y] (F : Y → Y → Y → Y → Y → ℝ) (u1 u2 u3 u4 u5 : Y → Y → Y → Y → ℝ)
@@ -181,8 +161,6 @@ lemma box5 {Y : Type} [Fintype Y] (F : Y → Y → Y → Y → Y → ℝ) (u1 u2
   rw [r4] at s4
   have s5 := csn8 (fun y5 y1 z1 y2 z2 y3 z3 y4 z4 => F y1 y2 y3 y4 y5 * F y1 y2 y3 z4 y5 * F y1 y2 z3 y4 y5 * F y1 y2 z3 z4 y5 * F y1 z2 y3 y4 y5 * F y1 z2 y3 z4 y5 * F y1 z2 z3 y4 y5 * F y1 z2 z3 z4 y5 * F z1 y2 y3 y4 y5 * F z1 y2 y3 z4 y5 * F z1 y2 z3 y4 y5 * F z1 y2 z3 z4 y5 * F z1 z2 y3 y4 y5 * F z1 z2 y3 z4 y5 * F z1 z2 z3 y4 y5 * F z1 z2 z3 z4 y5)
     (fun y1 z1 y2 z2 y3 z3 y4 z4 => u5 y1 y2 y3 y4 * u5 y1 y2 y3 z4 * u5 y1 y2 z3 y4 * u5 y1 y2 z3 z4 * u5 y1 z2 y3 y4 * u5 y1 z2 y3 z4 * u5 y1 z2 z3 y4 * u5 y1 z2 z3 z4 * u5 z1 y2 y3 y4 * u5 z1 y2 y3 z4 * u5 z1 y2 z3 y4 * u5 z1 y2 z3 z4 * u5 z1 z2 y3 y4 * u5 z1 z2 y3 z4 * u5 z1 z2 z3 y4 * u5 z1 z2 z3 z4) (fun y1 z1 y2 z2 y3 z3 y4 z4 => (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (abs_mul_le (h5 _ _ _ _) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)) (h5 _ _ _ _)))
-  have r5 : (∑ y1, ∑ z1, ∑ y2, ∑ z2, ∑ y3, ∑ z3, ∑ y4, ∑ z4, ∑ y5, ∑ z5, (F y1 y2 y3 y4 y5 * F y1 y2 y3 z4 y5 * F y1 y2 z3 y4 y5 * F y1 y2 z3 z4 y5 * F y1 z2 y3 y4 y5 * F y1 z2 y3 z4 y5 * F y1 z2 z3 y4 y5 * F y1 z2 z3 z4 y5 * F z1 y2 y3 y4 y5 * F z1 y2 y3 z4 y5 * F z1 y2 z3 y4 y5 * F z1 y2 z3 z4 y5 * F z1 z2 y3 y4 y5 * F z1 z2 y3 z4 y5 * F z1 z2 z3 y4 y5 * F z1 z2 z3 z4 y5) * (F y1 y2 y3 y4 z5 * F y1 y2 y3 z4 z5 * F y1 y2 z3 y4 z5 * F y1 y2 z3 z4 z5 * F y1 z2 y3 y4 z5 * F y1 z2 y3 z4 z5 * F y1 z2 z3 y4 z5 * F y1 z2 z3 z4 z5 * F z1 y2 y3 y4 z5 * F z1 y2 y3 z4 z5 * F z1 y2 z3 y4 z5 * F z1 y2 z3 z4 z5 * F z1 z2 y3 y4 z5 * F z1 z2 y3 z4 z5 * F z1 z2 z3 y4 z5 * F z1 z2 z3 z4 z5))
-      = ∑ y1, ∑ z1, ∑ y2, ∑ z2, ∑ y3, ∑ z3, ∑ y4, ∑ z4, ∑ y5, ∑ z5, (F y1 y2 y3 y4 y5 * F y1 y2 y3 z4 y5 * F y1 y2 z3 y4 y5 * F y1 y2 z3 z4 y5 * F y1 z2 y3 y4 y5 * F y1 z2 y3 z4 y5 * F y1 z2 z3 y4 y5 * F y1 z2 z3 z4 y5 * F z1 y2 y3 y4 y5 * F z1 y2 y3 z4 y5 * F z1 y2 z3 y4 y5 * F z1 y2 z3 z4 y5 * F z1 z2 y3 y4 y5 * F z1 z2 y3 z4 y5 * F z1 z2 z3 y4 y5 * F z1 z2 z3 z4 y5) * (F y1 y2 y3 y4 z5 * F y1 y2 y3 z4 z5 * F y1 y2 z3 y4 z5 * F y1 y2 z3 z4 z5 * F y1 z2 y3 y4 z5 * F y1 z2 y3 z4 z5 * F y1 z2 z3 y4 z5 * F y1 z2 z3 z4 z5 * F z1 y2 y3 y4 z5 * F z1 y2 y3 z4 z5 * F z1 y2 z3 y4 z5 * F z1 y2 z3 z4 z5 * F z1 z2 y3 y4 z5 * F z1 z2 y3 z4 z5 * F z1 z2 z3 y4 z5 * F z1 z2 z3 z4 z5) := rfl
   simp only [← hn] at s1 s2 s3 s4 s5
   exact chain5 n _ _ _ _ _ _ (Nat.cast_nonneg _) s1 s2 s3 s4 s5
 

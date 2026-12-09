@@ -10,7 +10,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_514701.main := by
   rintro ⟨μ, hμ, h⟩
   letI : IsProbabilityMeasure μ := hμ
   let A : ℕ → Set UnitCube := fun i => {x | (1 / 2 : ℝ) ≤ x.val i}
-  let T : ℕ → Set UnitCube := fun n => ⋃ i : ℕ, ⋃ (_ : n ≤ i), A i
+  let T := fun n => ⋃ i : ℕ, ⋃ (_ : n ≤ i), A i
   have hA (i : ℕ) : MeasurableSet (A i) :=
     measurableSet_le measurable_const ((measurable_pi_apply i).comp measurable_subtype_coe)
   have hT (n : ℕ) : MeasurableSet (T n) :=
@@ -23,10 +23,9 @@ theorem OMA.solution : type_of% @OMA.S_mo_514701.main := by
   have hEmpty : (⋂ n, T n) = ∅ := by
     apply Set.eq_empty_iff_forall_notMem.mpr
     intro x hx
-    have hz : Tendsto (fun i => (x.val i) ^ 2) atTop (𝓝 0) := by
-      simpa [Nat.cofinite_eq_atTop] using x.property.1.tendsto_cofinite_zero
+    have hz := x.property.1.tendsto_atTop_zero
     have he := hz.eventually_lt_const (show (0 : ℝ) < (1 / 2) ^ 2 by norm_num)
-    obtain ⟨n, hn⟩ := eventually_atTop.mp he
+    obtain ⟨n, hn⟩ := eventually_atTop.1 he
     obtain ⟨i, hi⟩ := mem_iUnion.mp (mem_iInter.mp hx n)
     obtain ⟨hni, hxi⟩ := mem_iUnion.mp hi
     change (1 / 2 : ℝ) ≤ x.val i at hxi

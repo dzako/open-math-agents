@@ -37,16 +37,13 @@ theorem cub_regular (m : ℕ) (hm : 2 ≤ m) [(cub m).LocallyFinite] :
   · rw [Ne, Fin.ext_iff]; dsimp only; split_ifs <;> omega
   · rw [Ne, Fin.ext_iff]; dsimp only; split_ifs <;> omega
   · ext w
-    have hw := w.isLt
     simp only [SimpleGraph.mem_neighborFinset, Finset.mem_insert, Finset.mem_singleton,
       cub_adj, Fin.ext_iff]
     split_ifs <;> omega
 
 theorem univ_bag {n : ℕ} (G : SimpleGraph (Fin n)) : HasPathwidthAtMost G n := by
-  refine ⟨0, fun _ => Finset.univ, fun v => ⟨0, Finset.mem_univ v⟩,
-    fun u v _ => ⟨0, Finset.mem_univ u, Finset.mem_univ v⟩,
-    fun _ _ _ v _ _ _ _ => Finset.mem_univ v, fun _ => ?_⟩
-  simp
+  refine ⟨0, fun _ => Finset.univ, fun v => ⟨0, by simp⟩,
+    fun u v _ => ⟨0, by simp⟩, by simp, by simp⟩
 
 end OMA.S_wp_what_is_the_largest_possible_pathwidth_of_an_vertex_cubic_graph
 
@@ -55,14 +52,10 @@ theorem OMA.solution :
     type_of% @OMA.S_wp_what_is_the_largest_possible_pathwidth_of_an_vertex_cubic_graph.main := by
   classical
   refine ⟨fun n => sSup {width : ℕ | IsCubicPathwidth n width}, fun n hn he => ?_⟩
-  have hbdd : BddAbove {width : ℕ | IsCubicPathwidth n width} := by
-    refine ⟨n, fun w hw => ?_⟩
-    obtain ⟨G, -, hG⟩ := hw
-    exact hG.2 (univ_bag G)
+  have hbdd : BddAbove {width : ℕ | IsCubicPathwidth n width} :=
+    ⟨n, fun w ⟨G, _, hG⟩ => hG.2 (univ_bag G)⟩
   have hne : {width : ℕ | IsCubicPathwidth n width}.Nonempty := by
     obtain ⟨m, rfl⟩ := he
     have hex : ∃ w, HasPathwidthAtMost (cub m) w := ⟨m + m, univ_bag _⟩
-    refine ⟨Nat.find hex, cub m, cub_regular m (by omega), Nat.find_spec hex, ?_⟩
-    intro w hw
-    exact Nat.find_min' hex hw
+    refine ⟨Nat.find hex, cub m, cub_regular m (by omega), Nat.find_spec hex, fun w hw => Nat.find_min' hex hw⟩
   exact ⟨Nat.sSup_mem hne hbdd, fun w hw => le_csSup hbdd hw⟩

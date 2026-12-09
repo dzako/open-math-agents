@@ -6,14 +6,14 @@ variable {H K L : Type} [Group H] [Group K] [Group L]
 private theorem comp_res (f : K →* H) (g : L →* K) (x : B H) : res g (res f x) = res (f.comp g) x := by
   obtain ⟨z,rfl⟩ := QuotientAddGroup.mk'_surjective _ x
   induction z using FreeAbelianGroup.induction_on with
-  | zero => simp only [map_zero]
+  | zero => simp
   | of a => rfl
   | neg a h => simp only [map_neg,h]
   | add x y hx hy => simp only [map_add,hx,hy]
 private theorem id_res (x : B H) : res (MonoidHom.id H) x = x := by
   obtain ⟨z,rfl⟩ := QuotientAddGroup.mk'_surjective _ x
   induction z using FreeAbelianGroup.induction_on with
-  | zero => simp only [map_zero]
+  | zero => simp
   | of a => rfl
   | neg a h => simp only [map_neg,h]
   | add x y hx hy => simp only [map_add,hx,hy]
@@ -25,18 +25,14 @@ private def drop (n : ℕ) : P G (n+1) →* P G n where
 private theorem first (n : ℕ) (x : B (P G n)) : res (ins G (0 : Fin (n+2))) (res (drop G n) x) = x := by
   rw [comp_res]
   have he : (drop G n).comp (ins G 0) = MonoidHom.id _ := by
-    apply MonoidHom.ext
-    intro a
-    funext j
+    ext a j
     change (Fin.insertNth (α := fun _ => G) 0 1 a) j.succ = a j
-    rw [Fin.insertNth_zero', Fin.cons_succ]
+    simp
   rw [he, id_res]
 private theorem shift (n : ℕ) (i : Fin (n+1)) (x : B (P G (n+1))) : res (ins G i.succ.castSucc) (res (drop G (n+1)) x) = res (drop G n) (res (ins G i.castSucc) x) := by
   rw [comp_res, comp_res]
   have he : (drop G (n+1)).comp (ins G i.succ.castSucc) = (ins G i.castSucc).comp (drop G n) := by
-    apply MonoidHom.ext
-    intro a
-    funext j
+    ext a j
     change (Fin.insertNth (α := fun _ => G) i.castSucc.succ 1 a) j.succ = (Fin.insertNth (α := fun _ => G) i.castSucc 1 (Fin.tail a)) j
     nth_rw 1 [← Fin.cons_self_tail a]
     rw [Fin.insertNth_succ_cons, Fin.cons_succ]

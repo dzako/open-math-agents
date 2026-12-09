@@ -1,6 +1,6 @@
 import OMAStatements.S_oeis_a067360
 
-open OMA.S_oeis_a067360 in
+open Complex OMA.S_oeis_a067360 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a067360.main := by
   set t := Real.arctan (1 / 4)
   have q : Real.cos t ^ 2 = 16 / 17 := by rw [Real.cos_sq_arctan]; norm_num
@@ -19,13 +19,10 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a067360.main := by
     | zero => simp [a, c]
     | succ n ih =>
       rw [pow_succ, ih, (s n).1, (s n).2]; push_cast; linear_combination 8 * (a n : ℂ) * he
-  refine ⟨fun n hn => ?_, fun n _ => ?_⟩
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-    obtain ⟨h1, h2⟩ := s m
-    obtain ⟨h3, -⟩ := s (m + 1)
-    simp only [Nat.add_sub_cancel, show m + 2 - 1 = m + 1 by omega]
-    linarith
-  · have := P (-Complex.I) (by simp) n
-    rw [mul_neg, ← sub_eq_add_neg] at this
-    rw [P _ Complex.I_sq, this]
-    linear_combination (a n : ℂ) * Complex.I_sq
+  constructor
+  · rintro (_ | _ | n) hn <;> try omega
+    change a (n + 2) = 30 * a (n + 1) - 289 * a n
+    linarith [(s n).1, (s n).2, (s (n + 1)).1]
+  · intro n _
+    rw [sub_eq_add_neg (15 : ℂ), ← mul_neg, P _ (by simp), P _ I_sq]
+    linear_combination (a n : ℂ) * I_sq

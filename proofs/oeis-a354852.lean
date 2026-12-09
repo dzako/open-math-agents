@@ -17,7 +17,7 @@ theorem rep_nil (n : ℕ) : ¬ Rep [] n := fun h => h
 
 theorem rep_single (d n : ℕ) : Rep [d] n ↔ d ≠ 0 ∧ d = n := Iff.rfl
 
-theorem rep_cons2 (d e : ℕ) (ds : List ℕ) (n : ℕ) :
+theorem rep_cons (d e : ℕ) (ds : List ℕ) (n : ℕ) :
     Rep (d :: e :: ds) n ↔ ∃ b m : ℕ, 2 ≤ b ∧ d < b ∧ Rep (e :: ds) m ∧ n = d + b * m := Iff.rfl
 
 /-- Every represented number is at least 1. -/
@@ -27,7 +27,7 @@ theorem rep_pos : ∀ (l : List ℕ) (n : ℕ), Rep l n → 1 ≤ n
       rw [rep_single] at h
       omega
   | d :: e :: ds, n, h => by
-      rw [rep_cons2] at h
+      rw [rep_cons] at h
       obtain ⟨b, m, hb, _, hr, hn⟩ := h
       have hm := rep_pos (e :: ds) m hr
       have hbm := Nat.mul_le_mul hb hm
@@ -41,7 +41,7 @@ theorem rep_one (l : List ℕ) (h : Rep l 1) : l = [1] := by
       rw [rep_single] at h
       rw [h.2]
   | d :: e :: ds, h =>
-      rw [rep_cons2] at h
+      rw [rep_cons] at h
       obtain ⟨b, m, hb, _, hr, hn⟩ := h
       have hm := rep_pos (e :: ds) m hr
       have hbm := Nat.mul_le_mul hb hm
@@ -50,13 +50,13 @@ theorem rep_one (l : List ℕ) (h : Rep l 1) : l = [1] := by
 
 /-- Finiteness, by strong induction: a string for `n` is `[n]` or a digit `d ≤ n` in front of a
 string for some `m < n`. -/
-theorem rep_finite_lt : ∀ k n : ℕ, n < k → {l : List ℕ | Rep l n}.Finite := by
+theorem finite_below : ∀ k n : ℕ, n < k → {l : List ℕ | Rep l n}.Finite := by
   intro k
   induction k with
   | zero => intro n hn; exact absurd hn (Nat.not_lt_zero n)
   | succ k ih =>
     intro n hn
-    have hsub : {l : List ℕ | Rep l n} ⊆
+    have z : {l : List ℕ | Rep l n} ⊆
         {[n]} ∪ ⋃ m ∈ {i : ℕ | i < n}, ⋃ d ∈ {i : ℕ | i ≤ n},
           (List.cons d) '' {l : List ℕ | Rep l m} := by
       intro l hl
@@ -68,20 +68,20 @@ theorem rep_finite_lt : ∀ k n : ℕ, n < k → {l : List ℕ | Rep l n}.Finite
           rw [rep_single] at h
           exact Or.inl (by rw [h.2])
       | d :: e :: ds, h =>
-          rw [rep_cons2] at h
+          rw [rep_cons] at h
           obtain ⟨b, m, hb, _, hr, hn'⟩ := h
           have hm := rep_pos (e :: ds) m hr
           have hbm2 : 2 * m ≤ b * m := Nat.mul_le_mul hb (le_refl m)
           exact Or.inr ⟨m, (show m < n by omega), d, (show d ≤ n by omega), e :: ds, hr, rfl⟩
-    refine Set.Finite.subset ?_ hsub
+    refine Set.Finite.subset ?_ z
     refine (Set.finite_singleton _).union ?_
     refine (Set.finite_lt_nat n).biUnion fun m hm => ?_
     refine (Set.finite_le_nat n).biUnion fun d _ => ?_
     change m < n at hm
     exact (ih m (by omega)).image _
 
-theorem rep_finite (n : ℕ) : {l : List ℕ | Rep l n}.Finite :=
-  rep_finite_lt (n + 1) n (Nat.lt_succ_self n)
+theorem finite_rep (n : ℕ) : {l : List ℕ | Rep l n}.Finite :=
+  finite_below (n + 1) n (Nat.lt_succ_self n)
 
 /-- Add one to the least significant digit (the head of the list). -/
 def inc : List ℕ → List ℕ
@@ -101,7 +101,7 @@ theorem inc_injective : Function.Injective inc := by
 
 /-- For a prime `p`, the strings for `p` are the string 10 and the strings for `p - 1` with the
 least significant digit increased by one. -/
-theorem rep_prime_eq (p : ℕ) (hp : p.Prime) :
+theorem prime_reps (p : ℕ) (hp : p.Prime) :
     {l : List ℕ | Rep l p} = insert [0, 1] (inc '' {l : List ℕ | Rep l (p - 1)}) := by
   have hp2 := hp.two_le
   ext l
@@ -119,28 +119,22 @@ theorem rep_prime_eq (p : ℕ) (hp : p.Prime) :
         · show [p - 1 + 1] = [d]
           rw [show p - 1 + 1 = d by omega]
     | d :: e :: ds, h =>
-        rw [rep_cons2] at h
+        rw [rep_cons] at h
         obtain ⟨b, m, hb, hd, hr, hn⟩ := h
         have hm := rep_pos (e :: ds) m hr
         rcases Nat.eq_zero_or_pos d with hd0 | hd0
         · subst hd0
-          have hdvd : b ∣ p := ⟨m, by omega⟩
-          rcases hp.eq_one_or_self_of_dvd b hdvd with hb1 | hbp
-          · exfalso
-            omega
-          · rw [hbp] at hn
-            have h1 : p * m = p * 1 := by omega
-            have hm1 : m = 1 := Nat.eq_of_mul_eq_mul_left (by omega) h1
-            rw [hm1] at hr
-            refine Or.inl ?_
-            rw [rep_one (e :: ds) hr]
+          have hm1 : m = 1 := by
+            by_contra hne
+            exact Nat.not_prime_of_mul_eq (show b * m = p by omega) (by omega) hne hp
+          exact Or.inl (congrArg (List.cons 0) (rep_one _ (hm1 ▸ hr)))
         · refine Or.inr ⟨(d - 1) :: e :: ds, ?_, ?_⟩
-          · rw [rep_cons2]
+          · rw [rep_cons]
             exact ⟨b, m, hb, by omega, hr, by omega⟩
           · show (d - 1 + 1) :: e :: ds = d :: e :: ds
             rw [show d - 1 + 1 = d by omega]
   · rintro (rfl | ⟨l', hl', rfl⟩)
-    · rw [rep_cons2]
+    · rw [rep_cons]
       refine ⟨p, 1, hp2, by omega, ?_, by omega⟩
       rw [rep_single]
       exact ⟨by omega, rfl⟩
@@ -153,29 +147,21 @@ theorem rep_prime_eq (p : ℕ) (hp : p.Prime) :
           rw [rep_single]
           constructor <;> omega
       | d :: e :: ds, h =>
-          rw [rep_cons2] at h
+          rw [rep_cons] at h
           obtain ⟨b, m, hb, hd, hr, hn⟩ := h
           have hm := rep_pos (e :: ds) m hr
           show Rep ((d + 1) :: e :: ds) p
-          rw [rep_cons2]
+          rw [rep_cons]
           refine ⟨b, m, hb, ?_, hr, by omega⟩
           by_contra hcon
-          have hdb : d + 1 = b := by omega
           have hpb : p = b * (m + 1) := by
             rw [Nat.mul_add, Nat.mul_one]
             omega
-          have hdvd : b ∣ p := ⟨m + 1, hpb⟩
-          rcases hp.eq_one_or_self_of_dvd b hdvd with hb1 | hbp
-          · omega
-          · rw [hbp] at hpb
-            have h3 : p * (m + 1) = p * 1 := by omega
-            have h4 := Nat.eq_of_mul_eq_mul_left (by omega) h3
-            omega
+          exact Nat.not_prime_of_mul_eq hpb.symm (by omega) (by omega) hp
 
-theorem solution_aux :
-    (∀ n : ℕ, {l : List ℕ | Rep l n}.Finite) ∧ ∀ p : ℕ, p.Prime → a p = a (p - 1) + 1 := by
-  refine ⟨rep_finite, fun p hp => ?_⟩
-  have hnot : [0, 1] ∉ inc '' {l : List ℕ | Rep l (p - 1)} := by
+theorem result : type_of% @OMA.S_oeis_a354852.main := by
+  refine ⟨finite_rep, fun p hp => ?_⟩
+  have b1 : [0, 1] ∉ inc '' {l : List ℕ | Rep l (p - 1)} := by
     rintro ⟨x, _, hx⟩
     match x, hx with
     | [], h => simp [inc] at h
@@ -184,10 +170,10 @@ theorem solution_aux :
         injection h with h1 h2
         omega
   unfold a
-  rw [rep_prime_eq p hp, Set.ncard_insert_of_notMem hnot ((rep_finite _).image _),
+  rw [prime_reps p hp, Set.ncard_insert_of_notMem b1 ((finite_rep _).image _),
     Set.ncard_image_of_injective _ inc_injective]
 
 end OMA.A354852Proof
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a354852.main := by
-  exact OMA.A354852Proof.solution_aux
+  exact OMA.A354852Proof.result

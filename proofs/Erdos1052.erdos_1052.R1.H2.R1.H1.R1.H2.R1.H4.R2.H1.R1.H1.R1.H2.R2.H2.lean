@@ -24,22 +24,6 @@ open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H2_R1_H4_R2_H1_R1_H1_R1 (source_u
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 (kernel_balance_one)
 open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H2_R1 (simple_of_unique_repeated)
 
-theorem dyadic_limits {a e i j : ℕ} {P X : Finset ℕ}
-    (pr : ∀ p∈P, p.Prime ∧ p≠2 ∧ p≠257)
-    (E : (2^a+1)*(257^e+1)*(∏ p∈P,(p+1))=2^(a+1)*257^e*(∏ p∈P,p))
-    (sub : X⊆P)
-    (eq : (2^a+1)*(∏ p∈X,(p+1))=2^i*257^j*(∏ p∈X,p)) :
-    j≤e ∧ 8*j≤a := by
-  obtain ⟨Z,zP,k,l,k',l',ez,ec,kt,lt,_⟩ := unique_allocation pr E
-  obtain ⟨_,_,jl⟩ := source_unique (fun p hp => pr p (sub hp)) (fun p hp => pr p (zP hp)) eq ez
-  obtain ⟨da,_,_⟩ := dyadic_index (fun p hp => (pr p (zP hp)).1.pos)
-    (fun p hp => (pr p (mem_sdiff.mp hp).1).1.pos) ez ec kt lt
-  have expo : 2^(8*l) ≤ 257^l := by
-    rw [pow_mul]
-    exact Nat.pow_le_pow_left (by decide) l
-  have logs : 8*l≤(257^l).log2 := (Nat.le_log2 (by positivity)).mpr expo
-  omega
-
 theorem seed_valuation {a : ℕ} (ha : a%16=8) :
     (2^a+1).factorization 257 = 1 + (a/8).factorization 257 := by
   have hp : Nat.Prime 257 := by norm_num
@@ -73,38 +57,6 @@ theorem weight_formula {a i j : ℕ} {X : Finset ℕ} (ha : a%16=8)
       Nat.factorization_mul (by positivity) (prod_ne_zero_iff.mpr nz),Finsupp.add_apply,
       Nat.factorization_mul (by positivity) (by positivity),Finsupp.add_apply,off2,
       Nat.factorization_pow_self hp,Nat.factorization_prod_apply nz,sum_eq_zero off] at ev
-  omega
-
-theorem original_balance {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
-    (unique : ∀ p, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=257) (hf : 5∣n) :
-    let a := padicValNat 2 n
-    let e := n.factorization 257
-    let P := (n.primeFactors.erase 2).filter (fun p => ¬p∈({257}:Finset ℕ))
-    (∀p∈P,p.Prime ∧ p≠2 ∧ p≠257) ∧ 5∈P ∧ 0<e ∧
-      (2^a+1)*(257^e+1)*(∏p∈P,(p+1)) = 2^(a+1)*257^e*(∏p∈P,p) := by
-  classical
-  have hz : Nat.Prime 257 := by norm_num
-  obtain ⟨hd,simple⟩ := simple_of_unique_repeated h.2.ne' unique
-  obtain ⟨prime,bal⟩ := kernel_balance_one h (Nat.mem_primeFactors.mpr ⟨hz,hd,h.2.ne'⟩) (by decide) simple
-  refine ⟨?_,?_,hz.factorization_pos_of_dvd h.2.ne' hd,?_⟩
-  · intro p hp
-    exact ⟨(prime p hp).1,(prime p hp).2,by simpa using (mem_filter.mp hp).2⟩
-  · exact mem_filter.mpr ⟨mem_erase.mpr ⟨by decide,Nat.mem_primeFactors.mpr ⟨Nat.prime_five,hf,h.2.ne'⟩⟩,by decide⟩
-  · simpa only [Nat.factorization_def n Nat.prime_two,Nat.add_comm 1] using bal
-
-/-- A uniform bound on the smaller source index already bounds the requested weight. -/
-theorem bounded_of_min {B : ℕ}
-    (small : ∀ (a e : ℕ) (P : Finset ℕ), a%16=8 → 0<e → Even e →
-      (∀p∈P,p.Prime ∧ p≠2 ∧ p≠257) → 5∈P →
-      (2^a+1)*(257^e+1)*(∏p∈P,(p+1)) = 2^(a+1)*257^e*(∏p∈P,p) → min a e ≤ B) :
-    OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1_H2_R1_H4_R2_H1_R1_H1_R1.H1 := by
-  refine ⟨B,?_⟩
-  intro n h unique h8 even h5
-  dsimp only
-  intro X sub i j eq
-  obtain ⟨pr,m5,ep,bal⟩ := original_balance h unique h5
-  obtain ⟨je,ja⟩ := dyadic_limits pr bal sub eq
-  have bounds := small _ _ _ h8 ep even pr m5 bal
   omega
 
 end OMA.Weight257
@@ -331,190 +283,14 @@ open OMA.R_Erdos1052_erdos_1052_R1_H2_R1_H1_R1 hiding H1 H2 H3 main
 abbrev A (p : ℕ) : ℚ := 1+1/(p:ℚ)
 abbrev B (p : ℕ) : ℚ := ((p:ℚ)+1)/((p:ℚ)-1)
 
-/-- The two classes of roots, for any weights dominated by the path weight at
-each leaf. Only the four small Mersenne weights enter the resulting bound. -/
-theorem roots {z : ℕ} (hz : z.Prime) (hz4 : 4≤z) (L : Finset ℕ) (w : ℕ → ℚ)
-    (pr : ∀ p∈L, p.Prime ∧ p≠2)
-    (leaf : ∀ p∈L, ∀ c, c.Prime → c≠2 → c∣p+1 → c∈({z}:Finset ℕ))
-    (pw : ∀ p∈L, 0<w p ∧ w p≤B p)
-    (small : 1≤w 3 ∧ 1≤w 7 ∧ 1≤w 31 ∧ 1≤w 127) :
-    ∏ p∈L,w p ≤ ((w 3*w 7*w 31*w 127)*(2048/2047))*((z:ℚ)/(z-3)) := by
-  classical
-  let M := L.filter (fun p => ∃ k, p+1=2^k)
-  let Z := L.filter (fun p => ¬ ∃ k, p+1=2^k)
-  have hm (p : ℕ) (hp : p∈M) : p∈L := (Finset.mem_filter.mp hp).1
-  have hzp (p : ℕ) (hp : p∈Z) : p∈L := (Finset.mem_filter.mp hp).1
-  have hM := mersenne_bound w M (fun p hp => (pr p (hm p hp)).1)
-    (fun p hp => (Finset.mem_filter.mp hp).2) (fun p hp => pw p (hm p hp)) small
-  have hZ : (∏ p∈Z,w p) ≤ ((z:ℚ)/(z-3)) := by
-    calc _ ≤ ∏p∈Z,B p := Finset.prod_le_prod (fun p hp => (pw p (hzp p hp)).1.le)
-                          (fun p hp => (pw p (hzp p hp)).2)
-         _ ≤ _ := by
-           have h := zleaf_bound (z:=z) hz4 1 (by decide) Z (fun p hp =>
-             zleaf_form hz (by omega) (pr p (hzp p hp)).1 (pr p (hzp p hp)).2
-               (leaf p (hzp p hp)) (Finset.mem_filter.mp hp).2)
-           simpa using h
-  have split : (∏p∈M,w p)*(∏p∈Z,w p) = ∏p∈L,w p :=
-    Finset.prod_filter_mul_prod_filter_not L _ _
-  rw [←split]
-  obtain ⟨p3,p7,p31,p127⟩ := small
-  exact mul_le_mul hM hZ (Finset.prod_nonneg fun p hp => (pw p (hzp p hp)).1.le) (by positivity)
-
-set_option maxRecDepth 3000 in
-/-- Any admissible path-weight certificate bounds the exact balance. -/
-theorem certificate {a e : ℕ} {P : Finset ℕ} (pr : ∀ p∈P,p.Prime ∧ p≠2)
-    (ha : 8≤a) (he : 1≤e)
-    (balance : (2^a+1)*(1+257^e)*(∏p∈P,(p+1))=2^(a+1)*257^e*(∏p∈P,p))
-    (w : ℕ→ℚ) (bounds : ∀p∈P,A p≤w p ∧ w p≤B p)
-    (steps : ∀ p∈P, ∀ c∈P, c∣p+1 →
-      (∀ c' : ℕ, c'.Prime → c' ≠ 2 → c' ∉ ({257}:Finset ℕ) → c' ∣ p+1 → c≤c') →
-      w c≠B c → A c*w p≤w c)
-    (small : 1≤w 3 ∧ 1≤w 7 ∧ 1≤w 31 ∧ 1≤w 127) :
-    (2:ℚ) ≤ (257/256*(258/257))*(((w 3*w 7*w 31*w 127)*(2048/2047))*(257/254)) := by
-  have hK : ∀ c : ℕ, c.Prime → c ∣ 257^e → c∈({257}:Finset ℕ) := prime_dvd_prime_pow (by decide)
-  obtain ⟨L,sub,leaf,ineq⟩ := master_gen pr hK (by positivity) balance w bounds steps
-  have pw (p : ℕ) (hp : p∈L) : 0<w p ∧ w p≤B p := by
-    refine ⟨lt_of_lt_of_le ?_ (bounds p (sub hp)).1,(bounds p (sub hp)).2⟩
-    unfold A
-    positivity
-  have rh := roots (z:=257) (by decide) (by decide) L w (fun p hp => pr p (sub hp)) leaf pw small
-  rw [show (((257:ℕ):ℚ) / (((257:ℕ):ℚ)-3)) = (257/254:ℚ) by norm_num] at rh
-  have h2 : (1:ℚ)/2^a ≤ 1/256 := by
-    have hpow : (2:ℚ)^8 ≤ 2^a := pow_le_pow_right₀ (by norm_num) ha
-    rw [div_le_div_iff₀ (by positivity) (by norm_num)]
-    linarith
-  have he' : (((1+257^e:ℕ):ℚ)/((257^e:ℕ):ℚ)) ≤ 258/257 := by
-    have hpow : (257:ℚ)^1 ≤ 257^e := pow_le_pow_right₀ (by norm_num) he
-    push_cast
-    rw [div_le_div_iff₀ (by positivity) (by norm_num)]
-    linarith
-  have left : (1+1/(2:ℚ)^a)*(((1+257^e:ℕ):ℚ)/((257^e:ℕ):ℚ)) ≤
-      (257/256:ℚ)*(258/257) := mul_le_mul (by linarith) he' (by positivity) (by norm_num)
-  exact ineq.trans (mul_le_mul left rh (Finset.prod_nonneg fun p hp => (pw p hp).1.le) (by norm_num))
-
 private def w (p : ℕ) : ℚ :=
   if p=3 then (8/5)*(80/78) else if p=5 then (6/5)*(80/78)
   else if p=7 then (8/7)*(84/82) else if p=31 then 1 else B p
-
-set_option maxRecDepth 3000 in
-/-- One of the three small primes belongs to every support in the 5-branch. -/
-theorem thirteen_nineteen_or_thirtyone {a e : ℕ} {P : Finset ℕ}
-    (pr : ∀ p∈P,p.Prime ∧ p≠2) (h5 : 5∈P) (ha : 8≤a) (he : 1≤e)
-    (balance : (2^a+1)*(1+257^e)*(∏p∈P,(p+1))=2^(a+1)*257^e*(∏p∈P,p)) :
-    13∈P ∨ 19∈P ∨ 31∈P := by
-  classical
-  by_contra! missing
-  obtain ⟨no13,no19,no31⟩ := missing
-  have hK : ∀ c : ℕ, c.Prime → c ∣ 257^e → c∈({257}:Finset ℕ) := prime_dvd_prime_pow (by decide)
-  obtain ⟨_,_,unique,_,_,_,_,_⟩ := facts pr hK balance
-  have h3 (p : ℕ) (hp : p∈P) (h : 3∣p+1) : p=5 :=
-    unique 3 (by decide) (by decide) (by decide) p hp 5 h5 h (by decide)
-  have no31' {p : ℕ} (hp : p∈P) : p≠31 := fun h => no31 (h ▸ hp)
-  have hb (p : ℕ) (hp : p∈P) : A p≤w p ∧ w p≤B p := by
-    rcases eq_or_ne p 3 with rfl|n3
-    · norm_num [w,A,B]
-    rcases eq_or_ne p 5 with rfl|n5
-    · norm_num [w,A,B]
-    rcases eq_or_ne p 7 with rfl|n7
-    · norm_num [w,A,B]
-    simpa only [w,if_neg n3,if_neg n5,if_neg n7,if_neg (no31' hp)] using
-      And.intro (one_add_le_B (pr p hp).1.two_le) (le_refl (B p))
-  have floor5 (p : ℕ) (hp : p∈P) (edge : 5∣p+1) : 79≤p := by
-    by_contra! sm
-    have table : ∀ x : Fin 79, x.val.Prime → 5∣x.val+1 → x.val=19 ∨ 3∣x.val+1 := by decide +kernel
-    obtain h|h := table ⟨p,sm⟩ (pr p hp).1 edge
-    · exact no19 (h ▸ hp)
-    · have pp := h3 p hp h
-      subst p
-      norm_num at edge
-  have floor7 (p : ℕ) (hp : p∈P) (edge : 7∣p+1) : 83≤p := by
-    by_contra! sm
-    have table : ∀ x : Fin 83, x.val.Prime → 7∣x.val+1 → x.val=13 ∨ 3∣x.val+1 := by decide +kernel
-    obtain h|h := table ⟨p,sm⟩ (pr p hp).1 edge
-    · exact no13 (h ▸ hp)
-    · have pp := h3 p hp h
-      subst p
-      norm_num at edge
-  have proof := certificate pr ha he balance w hb (fun p hp c hc edge _ special => by
-    rcases eq_or_ne c 3 with rfl|n3
-    · rw [h3 p hp edge]
-      norm_num [A,B,w]
-    rcases eq_or_ne c 5 with rfl|n5
-    · have bound := ((hb p hp).2).trans (B_anti (a:=79) (by decide) (floor5 p hp edge))
-      rw [show w 5=(6/5:ℚ)*(80/78) by norm_num [w]]
-      norm_num [A,B] at bound ⊢
-      linarith
-    rcases eq_or_ne c 7 with rfl|n7
-    · have bound := ((hb p hp).2).trans (B_anti (a:=83) (by decide) (floor7 p hp edge))
-      rw [show w 7=(8/7:ℚ)*(84/82) by norm_num [w]]
-      norm_num [A,B] at bound ⊢
-      linarith
-    · exact (special (by simp only [w,if_neg n3,if_neg n5,if_neg n7,if_neg (no31' hc)])).elim)
-    (by norm_num [w,B])
-  norm_num [w,B] at proof
 
 end OMA.Weight257Profiles
 
 namespace OMA.Weight257
 open Finset
-
-theorem total_weight {a e : ℕ} {P : Finset ℕ} (ep : 0<e)
-    (pr : ∀p∈P,p.Prime ∧ p≠2 ∧ p≠257)
-    (bal : (2^a+1)*(257^e+1)*(∏p∈P,(p+1)) = 2^(a+1)*257^e*(∏p∈P,p))
-    (seed : (2^a+1).factorization 257=1) :
-    e=1+∑p∈P,(p+1).factorization 257 := by
-  have hp : Nat.Prime 257 := by norm_num
-  have plus (p : ℕ) (_ : p∈P) : p+1≠0 := by omega
-  have nz (p : ℕ) (h : p∈P) := (pr p h).1.ne_zero
-  have off (p : ℕ) (h : p∈P) : p.factorization 257=0 :=
-    Nat.factorization_eq_zero_of_not_dvd
-      (fun d => (pr p h).2.2 ((Nat.prime_dvd_prime_iff_eq hp (pr p h).1).mp d).symm)
-  have two : ((2:ℕ)^(a+1)).factorization 257=0 :=
-    Nat.factorization_eq_zero_of_not_dvd (fun d => (by decide : ¬257∣2) (hp.dvd_of_dvd_pow d))
-  have other : (257^e+1).factorization 257=0 :=
-    Nat.factorization_eq_zero_of_not_dvd
-      (fun d => (by decide : ¬257∣1) ((Nat.dvd_add_right (dvd_pow_self 257 ep.ne')).mp d))
-  have val := congrArg (fun n : ℕ => n.factorization 257) bal
-  change ((2^a+1)*(257^e+1)*(∏p∈P,(p+1))).factorization 257 =
-    (2^(a+1)*257^e*(∏p∈P,p)).factorization 257 at val
-  rw [Nat.factorization_mul (by positivity) (prod_ne_zero_iff.mpr plus),Finsupp.add_apply,
-      Nat.factorization_mul (by positivity) (by positivity),Finsupp.add_apply,
-      Nat.factorization_prod_apply plus,seed,other,
-      Nat.factorization_mul (by positivity) (prod_ne_zero_iff.mpr nz),Finsupp.add_apply,
-      Nat.factorization_mul (by positivity) (by positivity),Finsupp.add_apply,two,
-      Nat.factorization_pow_self hp,Nat.factorization_prod_apply nz,sum_eq_zero off] at val
-  omega
-
-/-- Restrictions on both source exponents and on every dyadic allocation in the given step. -/
-theorem actual_profile {n : ℕ} (h : Erdos1052.IsUnitaryPerfect n)
-    (unique : ∀p,p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=257)
-    (h8 : padicValNat 2 n %16=8) (even : Even (n.factorization 257)) (five : 5∣n) :
-    let a := padicValNat 2 n
-    let e := n.factorization 257
-    let P := (n.primeFactors.erase 2).filter (fun p => ¬p∈({257}:Finset ℕ))
-    1024∣e ∧ ¬257∣a ∧ 7∈P ∧ (13∈P ∨ 19∈P ∨ 31∈P) ∧
-      e=1+∑p∈P,(p+1).factorization 257 ∧
-      ∀X⊆P, ∀i j : ℕ, (2^a+1)*(∏p∈X,(p+1))=2^i*257^j*(∏p∈X,p) →
-        j≤e ∧ 8*j≤a ∧ j=1+∑p∈X,(p+1).factorization 257 := by
-  dsimp only
-  obtain ⟨pr,m5,ep,bal⟩ := original_balance h unique five
-  have prime := fun p hp => And.intro (pr p hp).1 (pr p hp).2.1
-  have div := Weight257Sieve.thousand_twenty_four prime m5 even bal
-  have notDiv := Weight257Sieve.seed_has_one_copy prime m5 h8 bal
-  have h8div : padicValNat 2 n / 8 ∣ padicValNat 2 n := ⟨8,by omega⟩
-  have zero := Nat.factorization_eq_zero_of_not_dvd (fun d => notDiv (dvd_trans d h8div))
-  have seed := seed_valuation h8
-  rw [zero,Nat.add_zero] at seed
-  have swap := bal
-  rw [Nat.add_comm (257^_) 1] at swap
-  refine ⟨div,notDiv,Weight257Forest.seven_mem prime m5 (by omega) ep swap,
-    Weight257Profiles.thirteen_nineteen_or_thirtyone prime m5 (by omega) ep swap,
-    total_weight ep pr bal seed,?_⟩
-  intro X sub i j eq
-  obtain ⟨le,lower⟩ := dyadic_limits pr bal sub eq
-  refine ⟨le,lower,?_⟩
-  have weight := weight_formula h8 (fun p hp => ⟨(pr p (sub hp)).1,(pr p (sub hp)).2.2⟩) eq
-  simpa only [zero,Nat.add_zero] using weight
 
 end OMA.Weight257
 
@@ -649,55 +425,6 @@ theorem mixed_sum_from (s : Finset ℕ) (K L : ℕ)
     intro z hz
     obtain ⟨p,hp,rfl⟩ := mem_image.mp hz
     exact ⟨(hf p hp).1,(hf p hp).2.1⟩)
-
-/-- A uniform bound requiring no primality tests. -/
-theorem mixed_bound (s : Finset ℕ)
-    (repr : ∀p∈s,∃ k l : ℕ, 1≤k ∧ 1≤l ∧ p+1=2^k*257^l) :
-    ∏ p∈s,beta p ≤ 128/127 := by
-  have low (p : ℕ) (hp : p∈s) : 2≤p := by
-    obtain ⟨k,l,hk,hl,e⟩ := repr p hp
-    have ak : 2≤2^k := Nat.le_pow hk (a:=2)
-    have al : 257≤257^l := Nat.le_pow hl (a:=257)
-    nlinarith [Nat.mul_le_mul ak al]
-  have mass := mixed_sum_from s 1 1 repr
-  norm_num at mass
-  have result := product_bound s low (b:=(1/128:ℚ)) (by norm_num) mass
-  norm_num at result
-  exact result
-
-/-- Primality excludes the three smallest first-power-257 roots. -/
-theorem mixed_prime_bound (s : Finset ℕ) (pr : ∀p∈s,p.Prime)
-    (repr : ∀p∈s,∃ k l : ℕ, 1≤k ∧ 1≤l ∧ p+1=2^k*257^l) :
-    ∏ p∈s,beta p ≤ 263168/262903 := by
-  classical
-  let u := s.filter fun p => ∃ k : ℕ, 4≤k ∧ p+1=2^k*257
-  have sub : u ⊆ s := filter_subset _ _
-  have first : ∀p∈u,∃ k l : ℕ, 4≤k ∧ 1≤l ∧ p+1=2^k*257^l := by
-    intro p hp
-    obtain ⟨k,hk,eq⟩ := (mem_filter.mp hp).2
-    exact ⟨k,1,hk,by decide,by simpa using eq⟩
-  have second : ∀p∈s\u,∃ k l : ℕ, 1≤k ∧ 2≤l ∧ p+1=2^k*257^l := by
-    intro p hp
-    obtain ⟨hs,hu⟩ := mem_sdiff.mp hp
-    obtain ⟨k,l,hk,hl,eq⟩ := repr p hs
-    by_cases l2 : 2≤l
-    · exact ⟨k,l,hk,l2,eq⟩
-    have l1 : l=1 := by omega
-    subst l
-    rw [pow_one] at eq
-    have k4 : 4≤k := by
-      by_contra! short
-      have word : ∀ t : Fin 4, 1≤t.val → ¬Nat.Prime (2^t.val*257-1) := by decide +kernel
-      exact word ⟨k,short⟩ hk (by simpa only [← eq,Nat.add_sub_cancel] using pr p hs)
-    exact (hu (mem_filter.mpr ⟨hs,k,k4,eq⟩)).elim
-  have a := mixed_sum_from u 4 1 first
-  have b := mixed_sum_from (s\u) 1 2 second
-  norm_num at a b
-  have split := sum_sdiff sub (f:=deficit)
-  have mass : ∑ p∈s,deficit p ≤ 265/263168 := by linarith
-  have result := product_bound s (fun p hp => (pr p hp).two_le) (b:=(265/263168:ℚ)) (by norm_num) mass
-  norm_num at result
-  exact result
 
 private theorem mersenne_sum (s : Finset ℕ) (pr : ∀p∈s,p.Prime)
     (repr : ∀p∈s,∃ k : ℕ, p+1=2^k) (low : ∀p∈s,31≤p) :
@@ -5835,14 +5562,6 @@ theorem global_of_sources {a e j j' d : ℕ} {X Y : Finset ℕ} (da : d≤a)
     _ = (2^(a-d)*2^(d+1))*(257^j*257^j')*((∏p∈X,p)*(∏p∈Y,p)) := by rw [left,right]; ring
     _ = _ := by rw [← pow_add,← pow_add,exps,sum,prod_union dis]
 
-theorem at_eight {j : ℕ} {X : Finset ℕ} (i : ℕ)
-    (pr : ∀p∈X,p.Prime ∧ p≠2 ∧ p≠257)
-    (eq : (2^8+1)*(∏p∈X,(p+1))=2^i*257^j*(∏p∈X,p)) :
-    X=∅ ∧ i=0 ∧ j=1 := by
-  apply source_unique (Z:=∅) pr (by simp)
-  · exact eq
-  · norm_num
-
 /-- The normalized pair of equations alone forces the high power of two in e.
 No global unitary-perfect number needs to be supplied as an additional premise. -/
 theorem companion_sieve {a e j j' d : ℕ} {X Y : Finset ℕ}
@@ -6054,9 +5773,6 @@ theorem split_small {a e i j i' j' : ℕ} {X Y : Finset ℕ}
   · exact eqs.2.1 eq
   · exact eqs.2.2 eq
 
-/-- The first index after this table lies in the open interval with endpoint one. -/
-theorem index_178 : 1<weight 178 ∧ weight 178<width := by decide +kernel
-
 /-- Transfer to an arbitrary proposed first source. The existence and uniqueness
 in #45660 reconstruct its compatible odd source. -/
 theorem global_bands {a e i j : ℕ} {P X : Finset ℕ}
@@ -6084,55 +5800,6 @@ theorem global_bands {a e i j : ℕ} {P X : Finset ℕ}
   have py (p : ℕ) (hp : p∈P\X) := (prime p (mem_sdiff.mp hp).1).1
   obtain ⟨groups,list,lower,upper⟩ := split_bands px py dis cover bx by' hi hj
   exact ⟨groups,list,lower,upper,split_small px py dis cover bx by' hi hj⟩
-
-/-- Original unitary-perfect-number form. Only the six-prime inclusion is
-needed in addition to the first-source hypotheses for the repeated prime 257. -/
-theorem unitary_bands {n : ℕ} (hn : Erdos1052.IsUnitaryPerfect n)
-    (hu : ∀ p, p.Prime ∧ p≠2 ∧ p^2∣n ↔ p=257) :
-    let a := padicValNat 2 n
-    let P := (n.primeFactors.erase 2).filter (fun p => ¬p∈({257}:Finset ℕ))
-    fixed⊆P → ∀ X⊆P, ∀ i j : ℕ,
-      (2^a+1)*(∏p∈X,(p+1))=2^i*257^j*(∏p∈X,p) →
-      let A := fixed∩X
-      Blocks A ∧ mass A∈bands ∧ mass A<weight j ∧ weight j < mass A*width ∧
-        (j<178 → (j=44 ∧ A={7,31,223}) ∨ (j=134 ∧ A={3,5,19}) ∨
-          (j=142 ∧ A={3,5,19,31})) := by
-  let a := padicValNat 2 n
-  let e := n.factorization 257
-  let P := (n.primeFactors.erase 2).filter (fun p => ¬p∈({257}:Finset ℕ))
-  dsimp only
-  intro support X hx i j bx
-  have zprime : Nat.Prime 257 := by norm_num
-  obtain ⟨factor,simple⟩ := simple_of_unique_repeated hn.2.ne' hu
-  obtain ⟨pr,balance⟩ := kernel_balance_one hn (Nat.mem_primeFactors.mpr ⟨zprime,factor,hn.2.ne'⟩)
-    (by decide) simple
-  have primes (p : ℕ) (hp : p∈P) : p.Prime ∧ p≠2 ∧ p≠257 := by
-    refine ⟨(pr p hp).1,(pr p hp).2,?_⟩
-    simpa using (mem_filter.mp hp).2
-  have E : (2^a+1)*(257^e+1)*(∏p∈P,(p+1))=2^(a+1)*257^e*(∏p∈P,p) := by
-    simpa only [P,a,e,Nat.factorization_def n Nat.prime_two,Nat.add_comm 1] using balance
-  exact global_bands primes E support hx bx
-
-/-- The interval restriction supplies absolute lower bounds on both original
-exponents, even when no upper bound on the split weight is available. -/
-theorem lower_exponents {a e i j i' j' : ℕ} {X Y : Finset ℕ}
-    (xp : ∀p∈X,p.Prime) (yp : ∀p∈Y,p.Prime) (dis : Disjoint X Y)
-    (support : fixed ⊆ X∪Y)
-    (bx : (2^a+1)*(∏p∈X,(p+1))=2^i*257^j*(∏p∈X,p))
-    (by' : (257^e+1)*(∏p∈Y,(p+1))=2^i'*257^j'*(∏p∈Y,p))
-    (hi : i+i'=a+1) (hj : j+j'=e) (residue : a%16=8) :
-    44≤j ∧ 44≤e ∧ 8*j≤a ∧ 360≤a := by
-  obtain ⟨_,lst,lo,up⟩ := split_bands xp yp dis support bx by' hi hj
-  have j44 : 44≤j := by
-    by_contra! short
-    rcases small_indices (by omega : j<178) lst lo up with ⟨h,_⟩|⟨h,_⟩|⟨h,_⟩ <;> omega
-  have d := (dyadic_index (fun p hp => (xp p hp).pos)
-    (fun p hp => (yp p hp).pos) bx by' hi hj).1
-  have power : (2:ℕ)^(8*j) ≤ 257^j := by
-    rw [pow_mul]
-    exact Nat.pow_le_pow_left (by decide) j
-  have log := (Nat.le_log2 (by positivity : 257^j≠0)).mpr power
-  omega
 
 end OMA.Weight257Bands
 
@@ -6229,49 +5896,6 @@ theorem same_side {a e i j i' j' X Y p c} (s : Sources a e i j i' j' X Y)
     rcases mem_union.mp hp with m|m
     · exact m
     · exact (disjoint_left.mp s.dis cx (child s.yp s.right m pc c2 cz ed)).elim
-
-private theorem needed {a e i j i' j' X Y p c} (s : Sources a e i j i' j' X Y)
-    (hp : p∈X∪Y) (cf : c∈fixed) (pc : c.Prime) (c2 : c≠2) (cz : c≠257)
-    (ed : c∣p+1) : Fits (fixed∩X) p c j := by
-  have both := same_side s hp pc c2 cz ed
-  have sc := source_caps s
-  constructor
-  · intro h
-    exact sc.1 _ (insert_subset_iff.mpr ⟨both.mpr (mem_inter.mp h).2,inter_subset_right⟩)
-  · intro h
-    have ny : p∉X := fun m => h (mem_inter.mpr ⟨cf,both.mp m⟩)
-    have py := (mem_union.mp hp).resolve_left ny
-    apply sc.2
-    apply insert_subset_iff.mpr
-    refine ⟨py,?_⟩
-    intro z hz
-    obtain ⟨f,nx⟩ := mem_sdiff.mp hz
-    exact (mem_union.mp (s.supp f)).resolve_left (fun x => nx (mem_inter.mpr ⟨f,x⟩))
-
-private theorem impossible :
-    (¬Fits {7,31,223} 607 19 44) ∧
-    ((¬Fits {3,5,19} 607 19 134) ∧ (¬Fits {3,5,19} 991 31 134)) ∧
-    ((¬Fits {3,5,19,31} 607 19 142) ∧ (¬Fits {3,5,19,31} 991 31 142)) := by decide +kernel
-
-/-- Of the three weights below 178 only 44 can accommodate either next
-prime. It forces 991 into the dyadic side. -/
-theorem only_44 {a e i j i' j' X Y} (s : Sources a e i j i' j' X Y) (lt : j<178)
-    (extra : 607∈X∪Y ∨ 991∈X∪Y) :
-    j=44 ∧ fixed∩X={7,31,223} ∧ 607∉X∪Y ∧ 991∈X := by
-  have a607 := fun (m : 607∈X∪Y) => needed s m (c:=19) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-  have a991 := fun (m : 991∈X∪Y) => needed s m (c:=31) (by decide) (by decide)
-    (by decide) (by decide) (by decide)
-  obtain ⟨rfl,set⟩|⟨rfl,set⟩|⟨rfl,set⟩ := split_small s.xp s.yp s.dis s.supp
-    s.left s.right s.two s.odd lt
-  · have absent : 607∉X∪Y := fun h => impossible.1 (set ▸ a607 h)
-    have present := extra.resolve_left absent
-    have m31 : 31∈X := (mem_inter.mp (show 31∈fixed∩X from set ▸ (by decide))).2
-    exact ⟨rfl,set,absent,(same_side s present (c:=31) (by decide) (by decide) (by decide) (by decide)).mpr m31⟩
-  · exact (extra.elim (fun h => impossible.2.1.1 (set ▸ a607 h))
-      (fun h => impossible.2.1.2 (set ▸ a991 h))).elim
-  · exact (extra.elim (fun h => impossible.2.2.1 (set ▸ a607 h))
-      (fun h => impossible.2.2.2 (set ▸ a991 h))).elim
 
 end OMA.Weight257SmallCases
 
@@ -6412,29 +6036,6 @@ theorem residual_system {a e i j : ℕ} {P X : Finset ℕ}
   exact ⟨global_residual support global,source_residual source blocks,same_valuation X,
     fun _ hr => lower_of_mass support initial hr⟩
 
-/-- Within the first weight range, the reduced coefficient is determined
-by the 257-exponent. -/
-theorem small_residual {a e i j : ℕ} {P X : Finset ℕ}
-    (pr : ∀p∈P,p.Prime ∧ p≠2 ∧ p≠257) (support : fixed⊆P) (sub : X⊆P)
-    (global : (2^a+1)*(257^e+1)*(∏p∈P,(p+1))=2^(a+1)*257^e*(∏p∈P,p))
-    (source : (2^a+1)*(∏p∈X,(p+1))=2^i*257^j*(∏p∈X,p)) (small : j<178) :
-    let U := X\fixed
-    (j=44 ∧ (2^a+1)*2^13*(∏p∈U,(p+1))=2^i*257^j*6913*(∏p∈U,p)) ∨
-    (j=134 ∧ (2^a+1)*2^5*(∏p∈U,(p+1))=2^i*257^j*19*(∏p∈U,p)) ∨
-    (j=142 ∧ (2^a+1)*2^10*(∏p∈U,(p+1))=2^i*257^j*589*(∏p∈U,p)) := by
-  let A := fixed∩X
-  have pf : ∀p∈fixed,0<p := by decide +kernel
-  have px (p) (m : p∈A) : 0<p := pf p (mem_inter.mp m).1
-  have ax : A⊆X := inter_subset_right
-  have eval (u v : ℕ) (coeff : v*(∏p∈A,(p+1))=2^u*(∏p∈A,p)) :
-      (2^a+1)*2^u*(∏p∈X\fixed,(p+1))=2^i*257^j*v*(∏p∈X\fixed,p) := by
-    simpa only [A,erase_fixed] using strip ax px source coeff
-  have bounds := (global_bands pr global support sub source).2.2.2.2 small
-  rcases bounds with ⟨eq,seg⟩|⟨eq,seg⟩|⟨eq,seg⟩
-  · exact Or.inl ⟨eq,eval 13 6913 (by change A=_ at seg; rw [seg]; decide +kernel)⟩
-  · exact Or.inr (Or.inl ⟨eq,eval 5 19 (by change A=_ at seg; rw [seg]; decide +kernel)⟩)
-  · exact Or.inr (Or.inr ⟨eq,eval 10 589 (by change A=_ at seg; rw [seg]; decide +kernel)⟩)
-
 end OMA.Weight257Residual
 
 namespace OMA.Weight257AfterSix
@@ -6495,11 +6096,6 @@ def Ratios (T A : Finset ℕ) (r z : ℕ) (w : ℕ×ℕ) : Prop :=
 instance (T A r z w) : Decidable (Ratios T A r z w) := by unfold Ratios; infer_instance
 
 set_option maxRecDepth 8192 in
-private theorem six_ratios : ∀ A : {S : Finset ℕ // S∈fixed.powerset},
-    Blocks A.val → ∃ w∈coefficients, (18-w.1,131347/w.2)∈coefficients ∧
-      Ratios fixed A.val 18 131347 w := by decide +kernel
-
-set_option maxRecDepth 8192 in
 theorem strip_both {T X Y : Finset ℕ} {a e i j i' j' r z : ℕ} {w : ℕ×ℕ}
     (xp : ∀p∈X,p.Prime) (yp : ∀p∈Y,p.Prime) (dis : Disjoint X Y)
     (sub : T⊆X∪Y) (balX : (2^a+1)*(∏p∈X,(p+1))=2^i*257^j*(∏p∈X,p))
@@ -6542,26 +6138,6 @@ theorem from_sources {a e i j i' j' : ℕ} {X Y : Finset ℕ}
   exact ⟨⟨fun p hp => (xp p hp).1,fun p hp => (yp p hp).1,dis,supp,balX,balY,hi,hj⟩,full⟩
 
 /- Eight complementary coefficient pairs follow from the two raw source equations. -/
-set_option maxRecDepth 8192 in
-theorem paired_sources {a e i j i' j' : ℕ} {X Y : Finset ℕ}
-    (ha : 32≤a) (he : 32≤e) (five : 5∈X ∨ 5∈Y)
-    (xp : ∀p∈X,p.Prime ∧ p≠2 ∧ p≠257) (yp : ∀p∈Y,p.Prime ∧ p≠2 ∧ p≠257)
-    (dis : Disjoint X Y) (hi : i+i'=a+1) (hj : j+j'=e)
-    (balX : (2^a+1)*(∏p∈X,(p+1))=2^i*257^j*(∏p∈X,p))
-    (balY : (257^e+1)*(∏p∈Y,(p+1))=2^i'*257^j'*(∏p∈Y,p)) :
-    let U := X\fixed
-    let V := Y\fixed
-    ∃ w∈coefficients, (18-w.1,131347/w.2)∈coefficients ∧ w.1≤18 ∧ w.2∣131347 ∧
-      (2^a+1)*2^w.1*(∏p∈U,(p+1))=2^i*257^j*w.2*(∏p∈U,p) ∧
-      (257^e+1)*2^(18-w.1)*(∏p∈V,(p+1))=2^i'*257^j'*(131347/w.2)*(∏p∈V,p) ∧
-      (∑p∈X,(p+1).factorization 257)=∑p∈U,(p+1).factorization 257 ∧
-      (∑p∈Y,(p+1).factorization 257)=∑p∈V,(p+1).factorization 257 := by
-  obtain ⟨s,_⟩ := from_sources ha he five xp yp dis hi hj balX balY
-  have groups := (split_bands s.xp s.yp dis s.supp balX balY hi hj).1
-  obtain ⟨w,mem,comp,rat⟩ := six_ratios ⟨fixed∩X,mem_powerset.mpr inter_subset_left⟩ groups
-  have eqs := strip_both s.xp s.yp dis s.supp balX balY rat
-  exact ⟨w,mem,comp,rat.1,rat.2.1,eqs.1,eqs.2,same_valuation X,same_valuation Y⟩
-
 end OMA.Weight257Paired
 
 /- Removing the next mandatory primes along with the six-prime support.
@@ -6780,52 +6356,8 @@ theorem at_186 {a e i i' j' X Y} (s : Sources a e i 186 i' j' X Y)
   have q := (source_caps s).2 _ subset
   exact (not_le_of_gt q) (by decide +kernel)
 
-set_option maxRecDepth 30000 in
-set_option maxHeartbeats 20000000 in
-private theorem next_prime {S : Finset ℕ} {p M : ℕ} {u : ℚ}
-    (pm : 0<p) (mpos : 0<M) (outside : p∉S) (bound : mass (insert p S)<u)
-    (threshold : u≤quota M*mass S) : M<p := by
-  by_contra! order
-  have ppos : (0:ℚ)<p := by exact_mod_cast pm
-  have mpositive : (0:ℚ)<M := by exact_mod_cast mpos
-  have leq : (p:ℚ)≤M := by exact_mod_cast order
-  have anti : quota M ≤ quota p := by
-    unfold quota
-    apply (div_le_div_iff₀ mpositive ppos).mpr
-    nlinarith
-  have positive : 0 ≤ mass S := by unfold mass quota; apply prod_nonneg; intros; positivity
-  have prod_eq : mass (insert p S)=quota p*mass S := prod_insert outside
-  rw [prod_eq] at bound
-  exact (not_le_of_gt bound) (threshold.trans (mul_le_mul_of_nonneg_right anti positive))
-
 /- At weight 186 another prime of X exceeds 124715. Every further prime
 of the companion Y exceeds 5035. Both cutoffs use the strict source quotas. -/
-set_option maxRecDepth 30000 in
-set_option maxHeartbeats 20000000 in
-theorem next_at_186 {a e i i' j' X Y} (s : Sources a e i 186 i' j' X Y)
-    (branches : (607∈X∪Y ∧ (3967∈X∪Y ∨ 4111∈X∪Y)) ∨ 991∈X∪Y) :
-    (∀p∈X,p∉({31,4111}:Finset ℕ) → 124715<p) ∧
-    (∀p∈Y,p∉({3,5,7,19,223,607}:Finset ℕ) → 5035<p) := by
-  obtain ⟨shape,m4111,m607,_,_⟩ := at_186 s branches
-  have right {p:ℕ} (pf : p∈fixed) (pn : p≠31) : p∈Y :=
-    core_right s shape pf (by simpa using pn)
-  have xs : ({31,4111}:Finset ℕ)⊆X := by
-    apply insert_subset_iff.mpr
-    exact ⟨(mem_inter.mp (show 31∈fixed∩X from shape ▸ (by decide))).2,singleton_subset_iff.mpr m4111⟩
-  have ys : ({3,5,7,19,223,607}:Finset ℕ)⊆Y := by
-    intro p hp
-    simp only [mem_insert,mem_singleton] at hp
-    rcases hp with rfl|rfl|rfl|rfl|rfl|rfl <;> first | assumption | exact right (by decide) (by decide)
-  have caps := source_caps s
-  constructor
-  · intro p hp fresh
-    exact next_prime (s.xp p hp).pos (by decide) fresh
-      (caps.1 _ (insert_subset_iff.mpr ⟨hp,xs⟩)) (by decide +kernel)
-  · intro p hp fresh
-    have positive : 0<weight 186 := by decide +kernel
-    exact next_prime (s.yp p hp).pos (by decide) fresh
-      ((lt_div_iff₀ positive).mpr (caps.2 _ (insert_subset_iff.mpr ⟨hp,ys⟩))) (by decide +kernel)
-
 end OMA.Weight257NextQuota
 
 

@@ -12,9 +12,7 @@ lemma growth (t : ℕ) : ∃ c cs, stage (t+1) = stage t ++ c :: cs := by
     obtain ⟨c, cs, h⟩ := ih
     change ∃ b bs, expand (stage (t+1)) = expand (stage t) ++ b :: bs
     rw [h, expand_append]
-    cases c
-    · exact ⟨false, true :: true :: expand cs, rfl⟩
-    · exact ⟨false, expand cs, rfl⟩
+    cases c <;> exact ⟨false, _, rfl⟩
 
 lemma extend {u : List Bool} (hu : LimitPrefix u) :
     ∃ b, LimitPrefix (u ++ [b]) := by
@@ -24,7 +22,7 @@ lemma extend {u : List Bool} (hu : LimitPrefix u) :
   | nil =>
     simp at hv
     exact ⟨b, t+1, bs, by simp [hb, ← hv]⟩
-  | cons c cs => exact ⟨c, t, cs, by simpa [List.append_assoc] using hv⟩
+  | cons c cs => exact ⟨c, t, cs, by simpa using hv⟩
 
 lemma double_expand (u : List Bool) :
     expand (expand u) ++ [false, true, true] = predicted u := by
@@ -42,8 +40,8 @@ lemma predicted_prefix {u : List Bool} (hu : LimitPrefix u) :
   change predicted u <+: expand (expand (stage t))
   rw [← hv, expand_append, expand_append, expand_append, expand_append, ← double_expand]
   cases b
-  · exact ⟨[false, false] ++ expand (expand v), by simp [expand, List.append_assoc]⟩
-  · exact ⟨expand (expand v), by simp [expand, List.append_assoc]⟩
+  · exact ⟨[false, false] ++ expand (expand v), by simp [expand]⟩
+  · exact ⟨expand (expand v), by simp [expand]⟩
 
 theorem solution :
     (∀ n : ℕ, ∃ u : List Bool, u.length = n ∧ LimitPrefix u) ∧

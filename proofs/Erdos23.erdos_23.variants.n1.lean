@@ -1,34 +1,38 @@
 import FormalConjectures.ErdosProblems.«23»
 
--- Shorter proof: @prajwalhendre (Prajwal Hendre)
+/-! This shortens the neighborhood-cut argument in the previous proof.
+The two vertices outside a length-two path determine the only possible
+monochromatic edge. In a matching, orienting each edge gives a proper coloring. -/
 
 open SimpleGraph Finset
 
+/-- Any three distinct vertices leave at most two others to account for. -/
+lemma OMA.cover (v a b : Fin 5) (h : v ≠ a ∧ v ≠ b ∧ a ≠ b) :
+    ∃ x y : Fin 5, ∀ i, i = v ∨ i = a ∨ i = b ∨ i = x ∨ i = y := by
+  revert v a b
+  decide
+
 theorem OMA.solution : type_of% @Erdos23.erdos_23.variants.n1 := by
   classical
-  intro G hg
-  obtain ⟨c, hc⟩ : ∃ c : Fin 5 → Prop, ∀ x y a b,
-      G.Adj x y → (c x ↔ c y) → G.Adj a b → (c a ↔ c b) → s(x,y) = s(a,b) := by
-    by_cases H : ∃ v a b, G.Adj v a ∧ G.Adj v b ∧ a ≠ b
-    · obtain ⟨v,a,b,ha,hb,hab⟩ := H
-      refine ⟨G.Adj v, fun x y z w hxy hx hzw hz => ?_⟩
-      have D : ∀ v a b x y z w : Fin 5, v ≠ a → v ≠ b → a ≠ b → x ≠ y → z ≠ w →
-          ({x,y,z,w} : Finset _) ⊆ ({v,a,b} : Finset _)ᶜ →
-          s(x,y) = s(z,w) := by decide +kernel
-      have off (p q) (h : G.Adj p q) (i : G.Adj v p ↔ G.Adj v q) :
-          p ∉ ({v,a,b} : Finset _) ∧ q ∉ ({v,a,b} : Finset _) := by
-        have : ¬ G.Adj v p := fun j => hg _ (is3Clique_triple_iff.mpr ⟨j, i.mp j, h⟩)
-        simp; grind [h.symm]
-      have := off x y hxy hx
-      have := off z w hzw hz
-      apply D v a b x y z w ha.ne hb.ne hab hxy.ne hzw.ne
-      simp only [insert_subset_iff, singleton_subset_iff, mem_compl]
+  intro G free
+  have tri (v a b) := mt is3Clique_triple_iff.2 (free {v,a,b})
+  obtain ⟨c, e, bound⟩ : ∃ (c : Fin 5 → Prop) (e : Sym2 (Fin 5)),
+      ∀ i j, G.Adj i j → (c i ↔ c j) → s(i,j) = e := by
+    by_cases path : ∃ v a b, G.Adj v a ∧ G.Adj v b ∧ a ≠ b
+    · obtain ⟨v,a,b,ha,hb,hab⟩ := path
+      obtain ⟨x,y,all⟩ := cover v a b ⟨ha.ne,hb.ne,hab⟩
+      refine ⟨G.Adj v, s(x,y), fun i j hij same => ?_⟩
+      have := tri v i j
+      have := hij.symm
+      have := hij.ne
+      grind [Sym2.eq_iff, all i, all j]
+    · refine ⟨fun i => ∃ j, G.Adj i j ∧ i < j, s(0,0), fun i j hij same => ?_⟩
+      have := hij.symm
+      have := hij.ne
       grind
-    · refine ⟨fun x => ∃ y, G.Adj x y ∧ x < y, fun _ _ _ _ h _ _ _ => ?_⟩
-      grind [h.ne, h.symm]
-  let H := G ⊓ (⊤ : SimpleGraph Prop).comap c
-  refine ⟨H, inf_le_left, by simpa using (Coloring.mk (G := H) c fun h => h.2).colorable, ?_⟩
-  apply card_le_one.mpr
-  rintro ⟨x,y⟩ h ⟨a,b⟩ i
-  simp [H] at h i
-  exact hc x y a b h.1 (by grind) i.1 (by grind)
+  refine ⟨G ⊓ (⊤ : SimpleGraph Prop).comap c, inf_le_left, ?_, ?_⟩
+  · simpa using (Coloring.mk c (fun h => h.2) : (G ⊓ _).Coloring Prop).colorable
+  · apply card_le_one.mpr
+    rintro ⟨i,j⟩ h ⟨k,l⟩ h'
+    simp at h h'
+    exact (bound i j h.1 (by grind)).trans (bound k l h'.1 (by grind)).symm

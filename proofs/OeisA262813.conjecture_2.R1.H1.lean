@@ -15,8 +15,9 @@ and are evaluated by the kernel.
 namespace OMA.Helpers
 
 theorem a262813_triangular_mono {a b : ℕ} (h : a ≤ b) : Nat.triangular a ≤ Nat.triangular b := by
-  unfold Nat.triangular
-  exact Nat.div_le_div_right (Nat.mul_le_mul h (Nat.add_le_add_right h 1))
+  unfold Nat.triangular; gcongr
+
+theorem term_zero {n s : ℕ} (h : s ≠ n) : (if s == n then 1 else 0) = 0 := by simp [h]
 
 /-- Truncation of the three sums defining `OeisA262813.a`. -/
 theorem a262813_trunc (n X Y Z : ℕ) (hX : X ≤ n + 1) (hY : Y ≤ n + 1) (hZ1 : 1 ≤ Z)
@@ -26,43 +27,25 @@ theorem a262813_trunc (n X Y Z : ℕ) (hX : X ≤ n + 1) (hY : Y ≤ n + 1) (hZ1
   unfold OeisA262813.a
   rw [← sum_range_add_sum_Ico _ hX]
   have h1 : ∑ x ∈ Ico X (n + 1), ∑ y ∈ range (n + 1), ∑ z ∈ Ico 1 (n + 1),
-      (if x ^ 3 + y ^ 2 + Nat.triangular z == n then 1 else 0) = 0 := by
-    apply sum_eq_zero
-    intro x hxm
-    apply sum_eq_zero
-    intro y _
-    apply sum_eq_zero
-    intro z _
-    have hxX : X ≤ x := (mem_Ico.mp hxm).1
-    have : X ^ 3 ≤ x ^ 3 := Nat.pow_le_pow_left hxX 3
-    have hne : x ^ 3 + y ^ 2 + Nat.triangular z ≠ n := by omega
-    simp [hne]
+      (if x ^ 3 + y ^ 2 + Nat.triangular z == n then 1 else 0) = 0 :=
+    sum_eq_zero fun x hx => sum_eq_zero fun y _ => sum_eq_zero fun z _ =>
+      term_zero (by have := Nat.pow_le_pow_left (mem_Ico.mp hx).1 3; omega)
   rw [h1, Nat.add_zero]
   apply sum_congr rfl
   intro x _
   rw [← sum_range_add_sum_Ico _ hY]
   have h2 : ∑ y ∈ Ico Y (n + 1), ∑ z ∈ Ico 1 (n + 1),
-      (if x ^ 3 + y ^ 2 + Nat.triangular z == n then 1 else 0) = 0 := by
-    apply sum_eq_zero
-    intro y hym
-    apply sum_eq_zero
-    intro z _
-    have hyY : Y ≤ y := (mem_Ico.mp hym).1
-    have : Y ^ 2 ≤ y ^ 2 := Nat.pow_le_pow_left hyY 2
-    have hne : x ^ 3 + y ^ 2 + Nat.triangular z ≠ n := by omega
-    simp [hne]
+      (if x ^ 3 + y ^ 2 + Nat.triangular z == n then 1 else 0) = 0 :=
+    sum_eq_zero fun y hy => sum_eq_zero fun z _ =>
+      term_zero (by have := Nat.pow_le_pow_left (mem_Ico.mp hy).1 2; omega)
   rw [h2, Nat.add_zero]
   apply sum_congr rfl
   intro y _
   rw [← sum_Ico_consecutive _ hZ1 hZ]
   have h3 : ∑ z ∈ Ico Z (n + 1),
-      (if x ^ 3 + y ^ 2 + Nat.triangular z == n then 1 else 0) = 0 := by
-    apply sum_eq_zero
-    intro z hzm
-    have hzZ : Z ≤ z := (mem_Ico.mp hzm).1
-    have : Nat.triangular Z ≤ Nat.triangular z := a262813_triangular_mono hzZ
-    have hne : x ^ 3 + y ^ 2 + Nat.triangular z ≠ n := by omega
-    simp [hne]
+      (if x ^ 3 + y ^ 2 + Nat.triangular z == n then 1 else 0) = 0 :=
+    sum_eq_zero fun z hz =>
+      term_zero (by have := a262813_triangular_mono (mem_Ico.mp hz).1; omega)
   rw [h3, Nat.add_zero]
 
 end OMA.Helpers

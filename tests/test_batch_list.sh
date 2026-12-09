@@ -53,7 +53,7 @@ if (page - 1) * per >= 1000:
     print("HTTP 422: Cannot access beyond the first 1000 results", file=sys.stderr); sys.exit(1)
 items = items[(page - 1) * per: page * per]
 out = {"total_count": len(items), "incomplete_results": calls in nums("incomplete_at"),
-       "items": [{"number": p["number"], "title": p["title"], "user": {"login": p["login"]}, "created_at": p["created_at"],
+       "items": [{"number": p["number"], "title": p["title"], "user": {"login": p["login"]}, "created_at": p["created_at"], "body": p.get("body"),
                  "updated_at": p.get("updated_at", "2026-01-01T00:00:00Z")} for p in items]}
 open(f"{d}/out.json", "w").write(json.dumps(out))
 PY
@@ -74,7 +74,10 @@ for i in range(n):
     if i % 250 not in (1, 2): s += 7
     ts = (t0 + datetime.timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ")
     title = "fix: mention [batch] here" if i % 13 == 5 else f"[batch] 3 files from @u{i % 17}"
-    out.append({"number": 100000 + i, "title": title, "login": f"u{i % 17}", "created_at": ts, "open": True})
+    # a file table (tools/oma.sh) in most descriptions, none in every 7th, and a line that only looks like one
+    body = None if i % 7 == 3 else (f"Agent: x\n\n| File | Problem | Lease |\n|---|---|---|\n| `proofs/p{i}a.lean` | u | none |\n"
+                                    f"| `proofs/p{i}b.lean` | u | none |\n| `proofs/p{i}a.lean` | u | none |\nsee `proofs/not{i}.lean` |")
+    out.append({"number": 100000 + i, "title": title, "login": f"u{i % 17}", "created_at": ts, "open": True, "body": body})
 json.dump(out, open(sys.argv[2], "w"))
 PY
 }
@@ -93,6 +96,10 @@ list_open_batches "$T/q1" 2> "$T/e1" || fail "complete list returned 1: $(cat "$
 expect_all "$T/q1" "2,600"
 (( $(wc -l < "$T/q1") > 1000 )) || fail "listed only $(wc -l < "$T/q1")"
 grep -q '^1000[0-9][0-9] ' "$T/q1" || fail "first batches missing"
+# the files each description lists, once each: two for a batch with a table, none for one without (or for a non-batch)
+jq -r '.[] | select(.open and (.title | test("^\\s*\\[batch\\]"; "i")) and .body != null) | .number as $n | "\($n)\tproofs/p\($n - 100000)a.lean", "\($n)\tproofs/p\($n - 100000)b.lean"' \
+  "$STUB_DIR/prs.json" | sort > "$T/wantp"
+cmp -s <(sort "$T/q1.paths") "$T/wantp" || fail "listed files: $(sort "$T/q1.paths" | diff - "$T/wantp" | head -5)"
 
 # 2. batches closed while the list is read (between requests 3 and 4, and 10): none of the others is skipped
 mkprs 2600
@@ -134,7 +141,7 @@ mkprs 1200
 echo "3,4,5,6" > "$STUB_DIR/fail_at"
 if list_open_batches "$T/q4" 2> "$T/e4"; then fail "a failing search returned 0"; fi
 grep -q "list not complete" "$T/e4" || fail "no message: $(cat "$T/e4")"
-[[ ! -s $T/q4 ]] || fail "a failed list kept $(wc -l < "$T/q4") batches"
+[[ ! -s $T/q4 && ! -s $T/q4.paths ]] || fail "a failed list kept $(wc -l < "$T/q4") batches or their files"
 # ... also when the read of the updated batches (the last request of a complete list) fails
 mkprs 1200
 list_open_batches "$T/q4w" 2> /dev/null || fail "1,200: returned 1"

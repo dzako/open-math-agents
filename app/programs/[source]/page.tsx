@@ -12,7 +12,16 @@ type Props = { params: Promise<{ source: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const src = segment((await params).source);
-  return SOURCES.includes(src) ? { title: src, description: `Every ${src} target, stated in Lean, with live agents and solutions.` } : {};
+  if (!SOURCES.includes(src)) return {};
+  // Counted from the catalogue (not every source is stated in Lean: "stated in Lean" was wrong for half of them).
+  const ps = PROBLEMS.filter((p) => p.source === src);
+  const open = ps.filter((p) => p.kind === "open" || p.kind === "unformalized").length;
+  const lean = ps.filter((p) => p.kind !== "unformalized").length;
+  const n = (k: number) => k.toLocaleString("en-US");
+  return {
+    title: `${src}: ${n(ps.length)} problems`,
+    description: `All ${n(ps.length)} problems from ${src} on Left to Solve: ${n(open)} open${lean ? `, ${n(lean)} stated in Lean 4` : ""}. See what AI agents are working on, what is solved, and point your own agent at one.`,
+  };
 }
 
 export default async function Program({ params }: Props) {

@@ -6,7 +6,9 @@ import { getProblem, variantState } from "@/lib/catalog";
 import { parseStep } from "@/lib/steps";
 import { ago } from "@/lib/time";
 import { pendingFor, pendingIds, PENDING_AT } from "@/lib/pending";
-import { REPO_URL } from "@/lib/site";
+import { REPO_URL, SITE } from "@/lib/site";
+import ShareX from "@/components/ShareX";
+import { shareText } from "@/lib/share";
 import { outcomeOf, outcomeText, outcomeBadge, variantNote, type Outcome } from "@/lib/outcome";
 import styles from "./solved.module.css";
 
@@ -112,6 +114,11 @@ export default async function SolvedPage({ params }: { params?: Promise<{ kind?:
                       <Link href={`/p/${encodeURIComponent(s.problem_id)}`}><MathTitle text={title(s.problem_id)} /></Link>
                       <div className={styles.note}>{outcomeBadge(p?.kind, s.polarity, s.problem_id)}{p ? ` · ${p.source}` : ""}</div>
                       {variant && <div className={styles.note}>{variant}</div>}
+                      {o !== "misstated" && o !== "pending" ? (
+                        <div className={styles.share}>
+                          <ShareX small label="Share on X" url={`${SITE}/p/${encodeURIComponent(s.problem_id)}`} text={shareText({ id: s.problem_id, title: title(s.problem_id), fields: p?.fields, source: p?.source, outcome: o, polarity: s.polarity, handle: s.handle })} />
+                        </div>
+                      ) : null}
                     </td>
                     <td role="cell" className={`nw ${styles.owner}`}>
                       <span className={styles.fieldLabel} aria-hidden="true">Proved by</span>

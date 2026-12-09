@@ -74,14 +74,6 @@ lemma term (m k : ℕ) :
   have e3 : m + 6 + (k + 1) = m + 6 + k + 1 := by ring
   have hk : ((k : ℚ) + 1) ≠ 0 := by positivity
   have h1 : ((m : ℚ) + 6 + k) ≠ 0 := by positivity
-  have h2 : ((m : ℚ) + 5 + k) ≠ 0 := by positivity
-  have h3 : ((m : ℚ) + 7 + k) ≠ 0 := by positivity
-  have hm1 : ((m : ℚ) + 1) ≠ 0 := by positivity
-  have hm2 : ((m : ℚ) + 2) ≠ 0 := by positivity
-  have hq : ((k : ℚ) + m + 5) ≠ 0 := by positivity
-  have hq' : ((k : ℚ) + m + 6) ≠ 0 := by positivity
-  have hq'' : ((k : ℚ) + 1 + m + 5) ≠ 0 := by positivity
-  have hq3 : ((k : ℚ) + 1 + m + 6) ≠ 0 := by positivity
   have u1' : (Nat.choose (m + 6 + k + 1) (k + 1) : ℚ) = ((m : ℚ) + 6 + k + 1) * (Nat.choose (m + 6 + k) k : ℚ) / ((k : ℚ) + 1) := by
     rw [eq_div_iff hk]; push_cast at u1; linarith
   push_cast at a1 a2 n1

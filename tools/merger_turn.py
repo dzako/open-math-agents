@@ -1,11 +1,32 @@
 """Inspect the leases of earlier reviews and preserve in-flight rows in checkpoints."""
 import fcntl
+import json
 import os
 import re
 import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import NamedTuple
+
+
+def checked_problem(handle):
+    # The dispatcher pins the batch verdict consumed by this lease. Older
+    # runners leave the file empty. An unreadable or incomplete copy proves nothing.
+    try:
+        raw = handle.read(16385)
+        record = json.loads(raw) if 0 < len(raw) <= 16384 else None
+    except (OSError, ValueError, RecursionError):
+        return ''
+    if isinstance(record, dict) and record.get('verdict') == 'accepted':
+        problem = record.get('problem')
+        if isinstance(problem, str) and re.fullmatch(r"[A-Za-z0-9_.'-]{1,255}", problem):
+            return problem
+    return ''
+
+
+def different_problem(problem, path):
+    return bool(problem) and path.rsplit('/', 1)[-1] != problem + '.lean'
 
 
 def blocker(lease, path):
@@ -20,6 +41,8 @@ def blocker(lease, path):
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
+                if not other and different_problem(checked_problem(handle), path):
+                    return None
                 return "same" if other else "unknown"
     except FileNotFoundError:
         pass
@@ -70,12 +93,21 @@ def saved_writer_turns(directory):
         yield item.name, int(match[1]), match[2]
 
 
+class WriterTurn(NamedTuple):
+    number: int
+    path: str
+    key: str = ''
+    head: str = ''
+    source: str = ''
+    problem: str = ''
+
+
 def writer_blockers(root, order_directory, waiting):
     """Read live and recovered ordinary reviews before a publisher push."""
     turns = {key: (number, path) for key, number, path in saved_writer_turns(root / 'writer-turns')}
     pending_runs = {f"{fields[0]}.{fields[2]}" for item in waiting
                     if (fields := item['queue_row'].split('\t'))}
-    paths = {key: turn for key, turn in turns.items() if key not in pending_runs}
+    paths = {key: WriterTurn(*turn, key, source='handoff') for key, turn in turns.items() if key not in pending_runs}
     resolved = set(pending_runs)
     for lease in order_directory.glob('*.lock'):
         try:
@@ -90,28 +122,52 @@ def writer_blockers(root, order_directory, waiting):
                 else:
                     known = turns.get(key, (0, ''))[1]
                 number = root / 'review-rows' / '.pr' / key
-                paths[key] = (int(number.read_text()) if number.is_file() else turns.get(key, (0, ''))[0], known)
+                pr = int(number.read_text()) if number.is_file() else turns.get(key, (0, ''))[0]
+                problem = ''
+                if not known:
+                    with lease.open('rb') as handle:
+                        problem = checked_problem(handle)
+                paths[key] = WriterTurn(pr, known, key, source='live', problem=problem)
                 resolved.add(key)
         except FileNotFoundError:
             if lease.exists():
-                paths[lease.name] = (0, '')
+                paths[lease.name] = WriterTurn(0, '', lease.name, source='live')
     for raw_key, row in saved_rows(root / 'review-rows').items():
         key = raw_key.decode('ascii')
-        if key in resolved or key in paths:
+        turn = paths.get(key)
+        if key in pending_runs or (turn is None and key in resolved) or (turn and turn.path):
             continue
         fields = row.decode('utf-8').split('\t')
-        if fields[5] == 'success':
+        if turn is None and fields[5] == 'success':
             number = root / 'review-rows' / '.pr' / key
             try:
-                paths[key] = (int(number.read_text()), '')
+                pr = int(number.read_text())
             except FileNotFoundError:
                 title = re.fullmatch(r'(?:batch|check-proof) #([1-9][0-9]{0,8})', fields[6])
-                paths[key] = (int(title[1]) if title else 0, '')
+                pr = int(title[1]) if title else 0
+            turn = WriterTurn(pr, '', key, source='saved')
+        # The worker checks this exact head before it can write. Keep a live
+        # lease with an unknown PR number conservative about its filing order.
+        if turn is not None:
+            head = fields[1] if re.fullmatch('[0-9a-f]{40}', fields[1]) else ''
+            paths[key] = turn._replace(head=head)
     return list(paths.values())
 
 
-def writer_turn_clear(paths, number, path):
-    return not any((not known or known == path) and (not older or older < number) for older, known in paths)
+def first_writer_blocker(turns, number, path, presence, *, use_checked_problem=True):
+    for turn in turns:
+        if turn.number and turn.number >= number:
+            continue
+        if turn.path == path:
+            return turn
+        if not turn.path and presence.get((turn.head, path)) is not False:
+            if not use_checked_problem or not different_problem(turn.problem, path):
+                return turn
+    return None
+
+
+def writer_turn_clear(turns, number, path, presence=None):
+    return first_writer_blocker(turns, number, path, presence or {}) is None
 
 
 def restore_writer_turns(source, directory):

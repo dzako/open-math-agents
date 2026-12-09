@@ -30,16 +30,10 @@ theorem OMA.solution : type_of% @OMA.S_mo_456218.main := by
     have hh := congrFun (hcode i hi) (⟨j, hj⟩ : J i)
     change (if j ∈ S then true else false) = (if j ∈ T then true else false) at hh
     by_cases hs : j ∈ S <;> by_cases ht : j ∈ T <;> simp_all
-  have hlow : Cardinal.mk (Set I) ≤ Cardinal.mk Q :=
-    Cardinal.mk_le_of_injective hencode
   have hpow : 2 ^ Cardinal.mk I ≤ Cardinal.mk Q := by
     rw [← Cardinal.mk_set]
-    exact hlow
+    exact Cardinal.mk_le_of_injective hencode
   apply le_antisymm _ hpow
-  have hq : Function.Surjective q := by
-    intro x
-    induction x using Quotient.inductionOn with
-    | _ f => exact ⟨f, rfl⟩
   have hm : Cardinal.mk M ≤ 2 ^ Cardinal.mk I := by
     have hcount : Cardinal.mk M ≤ Cardinal.aleph0 := Cardinal.mk_le_aleph0
     have hsing : Cardinal.mk I ≤ Cardinal.mk (Set I) :=
@@ -47,7 +41,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_456218.main := by
     rw [Cardinal.mk_set] at hsing
     exact hcount.trans ((Cardinal.aleph0_le_mk I).trans hsing)
   calc
-    Cardinal.mk Q ≤ Cardinal.mk (I → M) := Cardinal.mk_le_of_surjective hq
+    Cardinal.mk Q ≤ Cardinal.mk (I → M) := Cardinal.mk_le_of_surjective (fun x => Quotient.inductionOn x fun f => ⟨f, rfl⟩)
     _ = Cardinal.mk M ^ Cardinal.mk I := (Cardinal.power_def M I).symm
     _ ≤ (2 ^ Cardinal.mk I) ^ Cardinal.mk I := Cardinal.power_le_power_right hm
     _ = 2 ^ Cardinal.mk I := by

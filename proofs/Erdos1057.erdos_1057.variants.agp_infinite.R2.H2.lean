@@ -1,113 +1,78 @@
 import OMAReductions.R_Erdos1057_erdos_1057_variants_agp_infinite_R2
-import Mathlib
 
--- Step Erdos1057.erdos_1057.variants.agp_infinite.R2.H2: hypothesis H2 of reduction Erdos1057.erdos_1057.variants.agp_infinite.R2
--- Credit: @ivillar. Repeatedly extracting product-one subsets maps each t-subset S to a product-one I ⊆ S with |S| <= |I| + n; the fibre over I injects (S -> S \ I) into the (t - |I|)-subsets of P \ I, and C(N - |I|, t - |I|) <= C(N - t + n, n) <= C(N, n).
+/-!
+Counting bounded product-one subsets (Alford, Granville, and Pomerance,
+Ann. of Math. 139 (1994), Proposition 1.2).
 
-/-! Step Erdos1057.erdos_1057.variants.agp_infinite.R2.H2. -/
+Given a t-element subset A of P, choose a product-one subset I of A of maximum
+cardinality. Its complement A \ I has cardinality at most n, since otherwise the
+reservoir hypothesis extracts a nonempty product-one subset disjoint from I whose
+union with I strictly increases cardinality. Extending A \ I to an n-element
+subset D of A recovers A = I ∪ D, bounding choose |P| t by the product of the
+admissible I count and choose |P| n.
+-/
+
+namespace OMA.CarmichaelSubsetsInfinite
 
 open Finset
+open scoped Classical
 
-namespace P8E1057
-
-/-- Repeatedly extract product-one subsets until at most `n` elements remain. -/
-lemma extract (P : Finset ℕ) (M n : ℕ)
-    (hext : ∀ S ⊆ P, n < S.card → ∃ I ⊆ S, I.Nonempty ∧ (∏ p ∈ I, p) ≡ 1 [MOD M]) :
-    ∀ S ⊆ P, ∃ I ⊆ S, (∏ p ∈ I, p) ≡ 1 [MOD M] ∧ S.card ≤ I.card + n := by
-  intro S
-  induction S using Finset.strongInduction with
-  | H S ih =>
-    intro hSP
-    by_cases hS : S.card ≤ n
-    · exact ⟨∅, Finset.empty_subset _, by simp [Nat.ModEq.refl], by simpa using hS⟩
-    · obtain ⟨J, hJS, hJne, hJ⟩ := hext S hSP (by omega)
-      have hlt : S \ J ⊂ S := Finset.sdiff_ssubset hJS hJne
-      obtain ⟨I', hI'S, hI', hcard⟩ := ih (S \ J) hlt ((Finset.sdiff_subset).trans hSP)
-      have hdisj : Disjoint J I' := by
-        rw [Finset.disjoint_left]
-        intro a haJ haI
-        exact (Finset.mem_sdiff.mp (hI'S haI)).2 haJ
-      refine ⟨J ∪ I', Finset.union_subset hJS (hI'S.trans Finset.sdiff_subset), ?_, ?_⟩
-      · rw [Finset.prod_union hdisj]
-        simpa using Nat.ModEq.mul hJ hI'
-      · rw [Finset.card_union_of_disjoint hdisj]
-        have := Finset.card_sdiff_add_card_eq_card hJS
-        omega
-
-theorem h2 : OMA.R_Erdos1057_erdos_1057_variants_agp_infinite_R2.H2 := by
-  intro P M n t hnt htP hext
+private lemma decompose {A P : Finset ℕ} {M n t : ℕ} (sub : A ⊆ P)
+    (size : A.card = t) (hnt : n ≤ t)
+    (extract : ∀ S ⊆ P, n < S.card → ∃ I ⊆ S, I.Nonempty ∧ (∏ p ∈ I, p) ≡ 1 [MOD M]) :
+    ∃ I D : Finset ℕ, I ⊆ P ∧ t - n ≤ I.card ∧ I.card ≤ t ∧
+      (∏ p ∈ I, p) ≡ 1 [MOD M] ∧ D ⊆ P ∧ D.card = n ∧ I ∪ D = A := by
   classical
-  suffices key : ∀ F : Finset (Finset ℕ), (∀ I, I ∈ F ↔ I ∈ P.powerset ∧ t - n ≤ I.card ∧
-      I.card ≤ t ∧ (∏ p ∈ I, p) ≡ 1 [MOD M]) → P.card.choose t ≤ F.card * P.card.choose n by
-    apply key
-    intro I
-    simp only [Finset.mem_filter]
-  intro F hF
-  have hchoice : ∀ S : Finset ℕ, ∃ I : Finset ℕ, S ⊆ P → (I ⊆ S ∧ (∏ p ∈ I, p) ≡ 1 [MOD M] ∧
-      S.card ≤ I.card + n) := by
-    intro S
-    by_cases hS : S ⊆ P
-    · obtain ⟨I, h1, h2, h3⟩ := extract P M n hext S hS
-      exact ⟨I, fun _ => ⟨h1, h2, h3⟩⟩
-    · exact ⟨∅, fun h => absurd h hS⟩
-  choose φ hφ using hchoice
-  let T := P.powersetCard t
-  have hT : T.card = P.card.choose t := Finset.card_powersetCard t P
-  have hmaps : ∀ S ∈ T, φ S ∈ F := by
-    intro S hS
-    obtain ⟨hSP, hSc⟩ := Finset.mem_powersetCard.mp hS
-    obtain ⟨h1, h2, h3⟩ := hφ S hSP
-    rw [hF]
-    refine ⟨Finset.mem_powerset.mpr (h1.trans hSP), by omega, ?_, h2⟩
-    have := Finset.card_le_card h1
+  let F := A.powerset.filter (fun I => (∏ p ∈ I, p) ≡ 1 [MOD M])
+  have empty : ∅ ∈ F := by
+    refine Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr (Finset.empty_subset A), ?_⟩
+    simpa only [Finset.prod_empty] using (show 1 ≡ 1 [MOD M] from rfl)
+  obtain ⟨I, hi, hmax⟩ := Finset.exists_max_image F Finset.card ⟨∅, empty⟩
+  obtain ⟨subA, one⟩ := Finset.mem_filter.mp hi
+  have ia := Finset.mem_powerset.mp subA
+  have small : (A \ I).card ≤ n := by
+    by_contra! large
+    obtain ⟨J, hj, hjpos, oneJ⟩ := extract (A \ I) (Finset.sdiff_subset.trans sub) large
+    have dis : Disjoint I J := Finset.disjoint_left.mpr (fun x hx hxj =>
+      (Finset.mem_sdiff.mp (hj hxj)).2 hx)
+    have together : I ∪ J ∈ F := by
+      refine Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr
+        (Finset.union_subset ia (hj.trans Finset.sdiff_subset)), ?_⟩
+      rw [Finset.prod_union dis]
+      simpa only [one_mul] using one.mul oneJ
+    have bigger := hmax (I ∪ J) together
+    rw [Finset.card_union_of_disjoint dis] at bigger
+    have nonzero := Finset.card_pos.mpr hjpos
     omega
-  have hfib : ∀ I ∈ F, (T.filter (fun S => φ S = I)).card ≤ P.card.choose n := by
-    intro I hI
-    obtain ⟨hIP, hlo, hhi, -⟩ := (hF I).mp hI
-    rw [Finset.mem_powerset] at hIP
-    -- fibre ⊆ supersets of I, injected into (t - |I|)-subsets of P \ I
-    have h1 : (T.filter (fun S => φ S = I)).card ≤ ((P \ I).powersetCard (t - I.card)).card := by
-      apply Finset.card_le_card_of_injOn (fun S => S \ I)
-      · intro S hS
-        simp only [Finset.mem_coe, Finset.mem_filter, T, Finset.mem_powersetCard] at hS ⊢
-        obtain ⟨⟨hSP, hSc⟩, hφS⟩ := hS
-        have hIS : I ⊆ S := hφS ▸ (hφ S hSP).1
-        refine ⟨Finset.sdiff_subset_sdiff hSP le_rfl, ?_⟩
-        have := Finset.card_sdiff_add_card_eq_card hIS
-        omega
-      · intro S hS S' hS' heq
-        simp only [Finset.mem_coe, Finset.mem_filter, T, Finset.mem_powersetCard] at hS hS'
-        have hIS : I ⊆ S := hS.2 ▸ (hφ S hS.1.1).1
-        have hIS' : I ⊆ S' := hS'.2 ▸ (hφ S' hS'.1.1).1
-        have e1 : S = (S \ I) ∪ I := (Finset.sdiff_union_of_subset hIS).symm
-        have e2 : S' = (S' \ I) ∪ I := (Finset.sdiff_union_of_subset hIS').symm
-        simp only at heq
-        rw [e1, e2, heq]
-    have hsd := Finset.card_sdiff_add_card_eq_card hIP
-    rw [Finset.card_powersetCard, show (P \ I).card = P.card - I.card by omega] at h1
-    have hi : I.card ≤ t := hhi
-    have hN : t ≤ P.card := htP
-    -- C(N - i, t - i) ≤ C(N, n)
-    have h2 : (P.card - I.card).choose (t - I.card) ≤ P.card.choose n := by
-      have e : (P.card - I.card).choose (t - I.card) =
-          (P.card - I.card).choose (P.card - t) := by
-        rw [← Nat.choose_symm (by omega)]
-        congr 1
-        omega
-      rw [e]
-      calc (P.card - I.card).choose (P.card - t)
-          ≤ (P.card - t + n).choose (P.card - t) := Nat.choose_le_choose _ (by omega)
-        _ = (P.card - t + n).choose n := by
-            rw [← Nat.choose_symm (by omega)]
-            congr 1
-            omega
-        _ ≤ P.card.choose n := Nat.choose_le_choose _ (by omega)
-    exact h1.trans h2
-  have := Finset.card_le_mul_card_image_of_maps_to hmaps _ hfib
-  rw [hT] at this
-  linarith
+  obtain ⟨D, rest, da, dsize⟩ := Finset.exists_subsuperset_card_eq
+    (show A \ I ⊆ A from Finset.sdiff_subset) small (by omega)
+  have ilo := Finset.card_sdiff_of_subset ia
+  have ihi := Finset.card_le_card ia
+  refine ⟨I, D, ia.trans sub, by omega, by omega, one, da.trans sub, dsize, ?_⟩
+  apply Finset.Subset.antisymm (Finset.union_subset ia da)
+  intro a ha
+  by_cases h : a ∈ I
+  · exact Finset.mem_union.mpr (Or.inl h)
+  · exact Finset.mem_union.mpr (Or.inr (rest (Finset.mem_sdiff.mpr ⟨ha, h⟩)))
 
-end P8E1057
+theorem counted : OMA.R_Erdos1057_erdos_1057_variants_agp_infinite_R2.H2 := by
+  classical
+  intro P M n t hnt _ extract
+  let G := P.powerset.filter (fun I => t - n ≤ I.card ∧ I.card ≤ t ∧
+    (∏ p ∈ I, p) ≡ 1 [MOD M])
+  let pairs := G ×ˢ P.powersetCard n
+  let join (z : Finset ℕ × Finset ℕ) := z.1 ∪ z.2
+  have cover : P.powersetCard t ⊆ pairs.image join := by
+    intro A ha
+    obtain ⟨sub, size⟩ := Finset.mem_powersetCard.mp ha
+    obtain ⟨I, D, ip, lo, hi, one, dp, dsize, un⟩ := decompose sub size hnt extract
+    refine Finset.mem_image.mpr ⟨(I, D), Finset.mem_product.mpr ⟨?_, ?_⟩, un⟩
+    · exact Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr ip, lo, hi, one⟩
+    · exact Finset.mem_powersetCard.mpr ⟨dp, dsize⟩
+  have bound := (Finset.card_le_card cover).trans (Finset.card_image_le (s := pairs) (f := join))
+  simpa only [pairs, Finset.card_product, Finset.card_powersetCard, G] using bound
+
+end OMA.CarmichaelSubsetsInfinite
 
 theorem OMA.solution : OMA.R_Erdos1057_erdos_1057_variants_agp_infinite_R2.H2 :=
-  P8E1057.h2
+  OMA.CarmichaelSubsetsInfinite.counted

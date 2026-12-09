@@ -41,11 +41,9 @@ theorem OMA.solution : type_of% @OMA.S_mo_27015.main := by
         unfold directExcess
         constructor
         · exact le_max_left _ _
-        · rw [hsplit r]
-          have h := le_max_right (0 : ℤ)
+        · linarith [hsplit r, le_max_right (0 : ℤ)
             ((∑ t, if 0 < freeCount mask addon r t then 0 else usage r t) -
-              allowance baseQuota addonQuota base addon r)
-          linarith
+              allowance baseQuota addonQuota base addon r)]
     · intro c e hf
       unfold bill
       apply add_le_add_right
@@ -58,18 +56,16 @@ theorem OMA.solution : type_of% @OMA.S_mo_27015.main := by
         apply Finset.sum_le_sum
         intro t _
         dsimp [covered]
-        split_ifs with h
+        split_ifs
         · exact (hf.1 r t).2.1
         · have hz : freeCount mask addon r t = 0 := by
             have := hcount r t
             omega
           simpa [hz] using (hf.1 r t).2.2
-      have he := (hf.2 r).2
-      rw [hsplit r] at he
-      linarith
+      linarith [(hf.2 r).2, hsplit r]
   constructor
-  · rintro ⟨base, addon, hchoice, hbudget⟩
-    obtain ⟨covered, excess, hf, hbill⟩ := (hmin base addon hchoice).1
-    exact ⟨base, addon, covered, excess, hchoice, hf, hbill.le.trans hbudget⟩
-  · rintro ⟨base, addon, covered, excess, hchoice, hf, hbudget⟩
-    exact ⟨base, addon, hchoice, ((hmin base addon hchoice).2 covered excess hf).trans hbudget⟩
+  · rintro ⟨_, _, hchoice, hbudget⟩
+    obtain ⟨_, _, hf, hbill⟩ := (hmin _ _ hchoice).1
+    exact ⟨_, _, _, _, hchoice, hf, hbill.le.trans hbudget⟩
+  · rintro ⟨_, _, _, _, hchoice, hf, hbudget⟩
+    exact ⟨_, _, hchoice, ((hmin _ _ hchoice).2 _ _ hf).trans hbudget⟩

@@ -25,18 +25,14 @@ theorem dvd_cases (d t c : ℕ) (ht : t.Prime) (hc : c = 4 ∨ c = 8) (h1 : d �
       apply h2
       rw [mul_comm (c / 2) t]
       exact Nat.mul_dvd_mul_left t h
-    rcases hc with rfl | rfl
-    · interval_cases e <;> omega
-    · interval_cases e <;> omega
+    rcases hc with rfl | rfl <;> interval_cases e <;> omega
   · have hcop : Nat.Coprime d t :=
       Nat.Coprime.symm ((Nat.Prime.coprime_iff_not_dvd ht).mpr hpd)
     have hd : d ∣ c := hcop.dvd_of_dvd_mul_right h1
     have hle : d ≤ c := Nat.le_of_dvd (by omega) hd
     have h2' : ¬ d ∣ c / 2 := fun h => h2 (Dvd.dvd.mul_right h t)
     exfalso
-    rcases hc with rfl | rfl
-    · interval_cases d <;> omega
-    · interval_cases d <;> omega
+    rcases hc with rfl | rfl <;> interval_cases d <;> omega
 
 instance fact_prime_five : Fact (Nat.Prime 5) := ⟨by norm_num⟩
 
@@ -50,11 +46,12 @@ theorem legendre_five_three : legendreSym 5 3 = -1 := by
 theorem order_eq (r t c : ℕ) [hr : Fact r.Prime] (ht : t.Prime) (hc : c = 4 ∨ c = 8)
     (hrc : r = c * t + 1) (x : ZMod r) (hx : x ^ ((c / 2) * t) = -1) (hxc : x ^ c ≠ 1) :
     orderOf x = r - 1 := by
-  have hr2 : 2 < r := by have := ht.two_le; rcases hc with rfl | rfl <;> omega
+  have ht2 := ht.two_le
+  have hr2 : 2 < r := by rcases hc with rfl | rfl <;> omega
   haveI : Fact (2 < r) := ⟨hr2⟩
   have hx0 : x ≠ 0 := by
     rintro rfl
-    rw [zero_pow (by have := ht.two_le; rcases hc with rfl | rfl <;> omega)] at hx
+    rw [zero_pow (by rcases hc with rfl | rfl <;> omega)] at hx
     have h1 : (-1 : ZMod r) = 0 := hx.symm
     exact one_ne_zero (neg_eq_zero.mp h1)
   have h1 : orderOf x ∣ c * t := by
@@ -75,8 +72,8 @@ theorem order_eq (r t c : ℕ) [hr : Fact r.Prime] (ht : t.Prime) (hc : c = 4 �
   omega
 
 theorem p_odd (p : ℕ) (hp : p.Prime) (hq : (4 * p + 1).Prime) : p % 2 = 1 := by
-  rcases hp.eq_two_or_odd with h | h
-  · subst h; norm_num at hq
+  rcases hp.eq_two_or_odd with rfl | h
+  · norm_num at hq
   · exact h
 
 /-- Conjecture (a): every term `q` has primitive root 40. -/
@@ -117,13 +114,9 @@ theorem conjecture_a (q : ℕ) (hq : InSeq q) : orderOf (40 : ZMod q) = q - 1 :=
       simpa using this
     have hm5 : (4 * p + 1) % 5 = 4 := by omega
     have hm8 : (4 * p + 1) % 8 = 5 := by omega
-    rcases (Nat.Prime.dvd_mul hqp).mp hdvd with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hqp (by norm_num)).mp h; omega
-    rcases (Nat.Prime.dvd_mul hqp).mp h with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hqp (by norm_num)).mp h; omega
-    rcases (Nat.Prime.dvd_mul hqp).mp h with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hqp (by norm_num)).mp h; omega
-    · have := (Nat.prime_dvd_prime_iff_eq hqp (by norm_num)).mp h; omega
+    simp only [Nat.Prime.dvd_mul hqp] at hdvd
+    rcases hdvd with h | h | h | h <;>
+      have := (Nat.prime_dvd_prime_iff_eq hqp (by norm_num)).mp h <;> omega
   exact order_eq (4 * p + 1) p 4 hp (Or.inl rfl) (by ring) _ hx hx4
 
 /-- Conjecture (b): if `r = 8 q + 1` is prime for a term `q`, then `r` has primitive root 10. -/
@@ -164,17 +157,9 @@ theorem conjecture_b (q : ℕ) (hq : InSeq q) (hr : (8 * q + 1).Prime) :
       simpa using this
     have hm5 : r % 5 = 3 := by omega
     have hm64 : r % 64 = 41 := by omega
-    rcases (Nat.Prime.dvd_mul hr).mp hdvd with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h; omega
-    rcases (Nat.Prime.dvd_mul hr).mp h with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h; omega
-    rcases (Nat.Prime.dvd_mul hr).mp h with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h; omega
-    rcases (Nat.Prime.dvd_mul hr).mp h with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h; omega
-    rcases (Nat.Prime.dvd_mul hr).mp h with h | h
-    · have := (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h; omega
-    · have := (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h; omega
+    simp only [Nat.Prime.dvd_mul hr] at hdvd
+    rcases hdvd with h | h | h | h | h | h <;>
+      have := (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h <;> omega
   exact order_eq r (4 * p + 1) 8 hqp (Or.inr rfl) (by omega) _ hx hx8
 
 end OMA.S_oeis_a221981

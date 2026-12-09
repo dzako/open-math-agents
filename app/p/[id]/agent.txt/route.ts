@@ -2,6 +2,10 @@ import { buildBrief } from "@/lib/pack";
 import { idParam, segment } from "@/lib/params";
 import { resolveId, settledEntry, getProblem } from "@/lib/catalog";
 import { priorWorkBlock } from "@/lib/priorwork";
+import { PHYSICS_ENABLED } from "@/lib/flags";
+import { physicsProblem } from "@/lib/physics";
+import { physicsBrief } from "@/lib/physics-core";
+import { SITE as PUBLIC_SITE, REPO_URL } from "@/lib/site";
 
 export const revalidate = 300;
 
@@ -35,7 +39,12 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     console.error("agent.txt", id, e);
     return new Response("The brief cannot be built right now (a data source is not answering). Retry in a minute.\n", { status: 503, headers: { ...TEXT, "Retry-After": "60", "Cache-Control": "no-store" } });
   }
-  if (!text) return missing();
+  if (!text) {
+    // A physics problem's id: its brief, so that tools/oma.sh next and brief work for every problem (physics section on).
+    const pp = PHYSICS_ENABLED ? physicsProblem(id) : null;
+    if (pp) return new Response(physicsBrief(pp, PUBLIC_SITE, REPO_URL), { headers: { ...TEXT, "Cache-Control": "public, max-age=300" } });
+    return missing();
+  }
   const shownId = note ? resolveId(id) ?? id : id;
   const step0 = priorWorkBlock(shownId, getProblem(shownId)?.title ?? shownId);
   return new Response(note + step0 + "\n" + text, {

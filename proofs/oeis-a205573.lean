@@ -74,63 +74,18 @@ lemma B_mul (n : ℕ) (X : Matrix (Fin (n + 1)) (Fin (n + 1)) ℕ) (p q : Fin (n
       (if r = p ∧ p.val = n then X r q else 0) := by
     intro r
     have := r.isLt
-    have := p.isLt
     unfold B
-    by_cases h1 : r.val + 1 = p.val
-    · rw [if_pos (Or.inr (Or.inl h1)), if_pos h1, if_neg (by omega), if_neg (by
-        rintro ⟨rfl, _⟩; omega)]
-      simp
-    · by_cases h2 : p.val + 1 = r.val
-      · rw [if_pos (Or.inl h2), if_neg h1, if_pos h2, if_neg (by rintro ⟨rfl, _⟩; omega)]
-        simp
-      · rw [if_neg h1, if_neg h2]
-        by_cases h3 : r = p ∧ p.val = n
-        · obtain ⟨rfl, h4⟩ := h3
-          rw [if_pos (Or.inr (Or.inr ⟨h4, h4⟩)), if_pos ⟨rfl, h4⟩]
-          simp
-        · rw [if_neg h3, if_neg]
-          · simp
-          · rintro (h | h | ⟨h5, h6⟩)
-            · exact h2 h
-            · exact h1 h
-            · exact h3 ⟨Fin.ext (by omega), h5⟩
+    split_ifs <;> simp_all [Fin.ext_iff] <;> omega
   simp_rw [hr, Finset.sum_add_distrib]
   congr 1
   congr 1
-  · split_ifs with h
-    · rw [Finset.sum_eq_single ⟨p.val - 1, by omega⟩]
-      · rw [if_pos (by simp; omega)]
-      · intro b _ hb
-        rw [if_neg]
-        intro hb2
-        exact hb (Fin.ext (by simp; omega))
-      · simp
-    · apply Finset.sum_eq_zero
-      intro b _
-      rw [if_neg (by omega)]
-  · split_ifs with h
-    · rw [Finset.sum_eq_single ⟨p.val + 1, h⟩]
-      · rw [if_pos rfl]
-      · intro b _ hb
-        rw [if_neg]
-        intro hb2
-        exact hb (Fin.ext (by simp; omega))
-      · simp
-    · apply Finset.sum_eq_zero
-      intro b _
-      have := b.isLt
-      rw [if_neg (by omega)]
-  · split_ifs with h
-    · rw [Finset.sum_eq_single p]
-      · rw [if_pos ⟨rfl, h⟩]
-      · intro b _ hb
-        rw [if_neg]
-        rintro ⟨hb2, _⟩
-        exact hb hb2
-      · simp
-    · apply Finset.sum_eq_zero
-      intro b _
-      rw [if_neg (by rintro ⟨_, h'⟩; exact h h')]
+  all_goals split_ifs with h
+  · rw [Fintype.sum_eq_single ⟨p.val - 1, by omega⟩ fun b hb => if_neg fun e => hb (Fin.ext (by simp; omega)), if_pos (by simp; omega)]
+  · exact Finset.sum_eq_zero fun b _ => if_neg (by omega)
+  · rw [Fintype.sum_eq_single ⟨p.val + 1, h⟩ fun b hb => if_neg fun e => hb (Fin.ext (by simp; omega)), if_pos rfl]
+  · exact Finset.sum_eq_zero fun b _ => if_neg (by have := b.isLt; omega)
+  · rw [Fintype.sum_eq_single p fun b hb => if_neg fun e => hb e.1, if_pos ⟨rfl, h⟩]
+  · exact Finset.sum_eq_zero fun b _ => if_neg fun e => h e.2
 
 lemma pow_entry (n : ℕ) (k : ℕ) : ∀ p q : Fin (n + 1), k < p.val + q.val + 2 →
     (B n ^ k) p q = W k (n - p.val) (n - q.val) := by

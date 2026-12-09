@@ -8,8 +8,6 @@ import Mathlib
 
 open Polynomial
 
-namespace P8Dirichlet
-
 lemma deg_one (f : ℤ[X]) (hdeg : f.natDegree = 1) (hlc : 0 < f.leadingCoeff)
     (hS : SchinzelCondition {f}) : Infinite {n : ℕ | (f.eval (n : ℤ)).natAbs.Prime} := by
   set a := f.coeff 1 with ha
@@ -62,9 +60,7 @@ lemma deg_one (f : ℤ[X]) (hdeg : f.natDegree = 1) (hlc : 0 < f.leadingCoeff)
     simpa using hpp
   · omega
 
-theorem dickson_h1 : ∀ fs : Finset ℤ[X], (∀ f ∈ fs, f.degree = 1 ∧ BunyakovskyCondition f) →
-    SchinzelCondition fs → fs.card ≤ 1 →
-    Infinite {n : ℕ | ∀ f ∈ fs, (f.eval (n : ℤ)).natAbs.Prime} := by
+theorem OMA.solution : OMA.R_Dickson_dickson_conjecture_R1.H1 := by
   intro fs hB hS hcard
   rcases Finset.card_le_one_iff_subset_singleton.mp hcard with ⟨f, hf⟩
   rcases Finset.subset_singleton_iff.mp hf with rfl | rfl
@@ -73,8 +69,3 @@ theorem dickson_h1 : ∀ fs : Finset ℤ[X], (∀ f ∈ fs, f.degree = 1 ∧ Bun
   · obtain ⟨hdeg, hBf⟩ := hB f (Finset.mem_singleton_self f)
     have := deg_one f (Polynomial.natDegree_eq_of_degree_eq_some hdeg) hBf.2.2 hS
     simpa using this
-
-end P8Dirichlet
-
-theorem OMA.solution : OMA.R_Dickson_dickson_conjecture_R1.H1 :=
-  P8Dirichlet.dickson_h1

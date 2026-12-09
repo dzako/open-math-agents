@@ -5,7 +5,7 @@ open scoped BigOperators
 private theorem expandSq {d n : ℕ} (v : Index d n → ℝ) (x : Fin d → ℝ) :
     poly v x ^ 2 = ∑ i, ∑ j, (v i * v j) * (mon i x * mon j x) := by
   simp only [poly, pow_two, Finset.sum_mul, Finset.mul_sum]
-  apply Finset.sum_congr rfl; intro i hi; apply Finset.sum_congr rfl; intro j hj; ring
+  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
 
 theorem OMA.solution : type_of% @OMA.S_mo_63593.main := by
   classical
@@ -29,8 +29,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_63593.main := by
   rw [and_iff_right herm]
   apply forall_congr'; intro v
   have q : star v ⬝ᵥ (C ^ 2 • moment Ω - sample X).mulVec v = C ^ 2 * (∫ x in Ω, poly v x ^ 2) - (∑ x ∈ X, poly v x ^ 2) / X.card := by
-    rw [cont, disc]; simp only [dotProduct, mulVec, Pi.star_apply, star_trivial, Matrix.sub_apply, Matrix.smul_apply, smul_eq_mul, Finset.mul_sum, ← Finset.sum_sub_distrib]
-    apply Finset.sum_congr rfl; intro i hi; apply Finset.sum_congr rfl; intro j hj; ring
+    rw [cont, disc]; simp [dotProduct, mulVec, Finset.mul_sum, ← Finset.sum_sub_distrib]
+    exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
   rw [q, sub_nonneg]
   have hb : 0 ≤ ∫ x in Ω, poly v x ^ 2 := integral_nonneg fun _ => sq_nonneg _
   nth_rw 1 [← Real.sqrt_sq hc]

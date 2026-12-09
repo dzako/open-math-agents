@@ -13,9 +13,7 @@ factor `1 - X` is not a zero divisor.
 open PowerSeries in
 theorem OMA.solution : type_of% @OMA.S_oeis_a008909.main := by
   rintro G A ⟨_, D1, D2, D3, D4, _, _, _, _, e4, e3, e2, e1, e0⟩ hA
-  have c2 : (C 2 : PowerSeries ℚ) = 2 := map_ofNat C 2
-  have c4 : (C 4 : PowerSeries ℚ) = 4 := map_ofNat C 4
-  rw [c2, c4]
+  simp only [map_ofNat]
   have hD3 : D3 = 1 - X + X ^ 2 * G := by
     linear_combination (D3 - 1) * e4 - (X * G - 1) * e3
   have hT : (1 - G) * (D3 - X - X * D3) = D3 - X := by

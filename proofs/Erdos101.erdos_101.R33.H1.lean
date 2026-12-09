@@ -1,261 +1,236 @@
 import OMAReductions.R_Erdos101_erdos_101_R33
 
 /-!
-# Barycentric simplex basis and normalized Menelaus line duality (`Erdos101.erdos_101.R33.H1`)
+# Proof of `Erdos101.erdos_101.R33.H1`: Barycentric simplex coordinates and normalized Menelaus duality
 
-Given a five-free finite point set `S ⊆ ℝ²` with `5 ≤ S.card` and a family `B` of four-point lines,
-we extract three non-collinear points `v₀, v₁, v₂ ∈ S`, construct the unique barycentric coordinate
-functions `w₀, w₁, w₂ : ℝ² → ℝ`, and assign each vertex-avoiding line `L ∈ B_trans` its nonzero
-normalized Menelaus coefficients `β L, γ L` with `p ∈ L ↔ w₀ p + β L * w₁ p + γ L * w₂ p = 0`.
+We prove `OMA.R_Erdos101_erdos_101_R33.H1`: given a finite planar point set `S : Finset ℝ²` with
+`5 ≤ S.card` and no five collinear points (`NonCollinearFor 5 (S : Set ℝ²)`), together with a finite
+family `B` of four-point lines in `S`, there exist a non-collinear basis triangle
+`(v₀, v₁, v₂) ∈ S³`, unique affine barycentric coordinates `(w₀, w₁, w₂)` with
+`w₀ p + w₁ p + w₂ p = 1` and `w₀ p * v₀ + w₁ p * v₁ + w₂ p * v₂ = p`, and canonical nonzero
+Menelaus coordinates `(β L, γ L)` on `B_trans = {L ∈ B | v₀ ∉ L ∧ v₁ ∉ L ∧ v₂ ∉ L}` satisfying
+`p ∈ L ↔ w₀ p + β L * w₁ p + γ L * w₂ p = 0`.
+
+## Proof outline
+1. Characterize membership `p ∈ line[ℝ, a, b]` for `a ≠ b` in `ℝ²` by vanishing of the 2D signed
+   area determinant `det2 a b p = (b 0 - a 0) * (p 1 - a 1) - (b 1 - a 1) * (p 0 - a 0)`.
+2. Pick a 5-element subset `T ⊆ S`. By `NonCollinearFor 5`, `T` is not collinear; selecting distinct
+   `v₀, v₁ ∈ T` and a third point `v₂ ∈ T \ line[ℝ, v₀, v₁]` gives `Δ = det2 v₀ v₁ v₂ ≠ 0`.
+3. Define `(w₀, w₁, w₂)` explicitly by 2D Cramer's rule with denominator `Δ`. All barycentric
+   reconstruction and vertex-evaluation identities follow directly by `field_simp [hΔ]; ring`.
+4. For each `L ∈ B_trans`, pick distinct points `a, b ∈ S ∩ L` so `L = line[ℝ, a, b]`. Expressing
+   the affine functional `det2 a b p` as `w₀ p * det2 a b v₀ + w₁ p * det2 a b v₁ + w₂ p * det2 a b v₂`
+   and dividing by `det2 a b v₀ ≠ 0` gives `β L = det2 a b v₁ / det2 a b v₀ ≠ 0` and
+   `γ L = det2 a b v₂ / det2 a b v₀ ≠ 0` with `p ∈ L ↔ w₀ p + β L * w₁ p + γ L * w₂ p = 0`.
 -/
 
-open EuclideanGeometry
+namespace Erdos101BarycentricMenelaus
 
-theorem OMA.solution : OMA.R_Erdos101_erdos_101_R33.H1 := by
-  classical
-  intro S B hS5 hnc hB
-  obtain ⟨v₀, hv₀S, v₁, hv₁S, hne01⟩ := Finset.one_lt_card.mp (by omega : 1 < S.card)
-  have hex_v₂ : ∃ v₂ ∈ S, v₂ ∉ line[ℝ, v₀, v₁] := by
-    by_contra hcol
-    push Not at hcol
-    obtain ⟨A, hAS, hAcard⟩ := Finset.exists_subset_card_eq hS5
-    have hnotcol : ¬ Collinear ℝ (A : Set ℝ²) :=
-      hnc (A : Set ℝ²) (Finset.coe_subset.mpr hAS) A.finite_toSet
-        ((Set.ncard_coe_finset A).trans hAcard)
-    apply hnotcol
+open EuclideanGeometry
+open scoped Classical Finset
+
+/-- Twice the signed area of triangle `(a, b, p)` in `ℝ²`. -/
+noncomputable def det2 (a b p : ℝ²) : ℝ :=
+  (b 0 - a 0) * (p 1 - a 1) - (b 1 - a 1) * (p 0 - a 0)
+
+/-- Line membership in `ℝ²` in terms of affine parameter `t : ℝ`. -/
+lemma mem_line_iff_exists_param {a b p : ℝ²} :
+    p ∈ line[ℝ, a, b] ↔ ∃ t : ℝ, p = t • (b - a) + a := by
+  rw [mem_affineSpan_pair_iff_exists_lineMap_eq]
+  simp only [AffineMap.lineMap_apply, vsub_eq_sub, vadd_eq_add]
+  exact ⟨fun ⟨t, ht⟩ => ⟨t, ht.symm⟩, fun ⟨t, ht⟩ => ⟨t, ht.symm⟩⟩
+
+/-- For distinct points `a ≠ b` in `ℝ²`, `p ∈ line[ℝ, a, b]` iff `det2 a b p = 0`. -/
+lemma mem_line_iff_det2_eq_zero {a b p : ℝ²} (hab : a ≠ b) :
+    p ∈ line[ℝ, a, b] ↔ det2 a b p = 0 := by
+  rw [mem_line_iff_exists_param]
+  constructor
+  · rintro ⟨t, rfl⟩
+    simp only [det2, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply, smul_eq_mul]
+    ring
+  · intro hdet
+    dsimp only [det2] at hdet
+    by_cases hx : b 0 - a 0 ≠ 0
+    · refine ⟨(p 0 - a 0) / (b 0 - a 0), ?_⟩
+      ext i
+      fin_cases i
+      · simp only [Fin.zero_eta, Fin.isValue, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply,
+          smul_eq_mul]
+        field_simp [hx]
+        ring
+      · simp only [Fin.mk_one, Fin.isValue, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply,
+          smul_eq_mul]
+        field_simp [hx]
+        linarith
+    · push Not at hx
+      have hy : b 1 - a 1 ≠ 0 := by
+        intro hy0
+        apply hab
+        ext i
+        fin_cases i
+        · simp only [Fin.zero_eta, Fin.isValue]
+          linarith
+        · simp only [Fin.mk_one, Fin.isValue]
+          linarith
+      refine ⟨(p 1 - a 1) / (b 1 - a 1), ?_⟩
+      ext i
+      fin_cases i
+      · simp only [Fin.zero_eta, Fin.isValue, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply,
+          smul_eq_mul]
+        field_simp [hy]
+        linarith
+      · simp only [Fin.mk_one, Fin.isValue, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply,
+          smul_eq_mul]
+        field_simp [hy]
+        ring
+
+/-- Extract a non-collinear reference triangle `(v₀, v₁, v₂) ∈ S³` from a five-free set with
+at least five points. -/
+lemma exists_noncollinear_triangle {S : Finset ℝ²} (hS5 : 5 ≤ S.card)
+    (hnc : NonCollinearFor 5 (S : Set ℝ²)) :
+    ∃ v₀ v₁ v₂ : ℝ², v₀ ∈ S ∧ v₁ ∈ S ∧ v₂ ∈ S ∧ v₀ ≠ v₁ ∧ v₀ ≠ v₂ ∧ v₁ ≠ v₂ ∧
+      det2 v₀ v₁ v₂ ≠ 0 := by
+  obtain ⟨T, hTS, hTcard⟩ := Finset.exists_subset_card_eq hS5
+  have hTnc : ¬ Collinear ℝ (T : Set ℝ²) := by
+    apply hnc (T : Set ℝ²) (Finset.coe_subset.mpr hTS) T.finite_toSet
+    rw [Set.ncard_coe_finset, hTcard]
+  have hT_gt1 : 1 < T.card := by omega
+  obtain ⟨v₀, hv₀T, v₁, hv₁T, hne01⟩ := Finset.one_lt_card.mp hT_gt1
+  have hex_v₂ : ∃ v₂ ∈ T, v₂ ∉ line[ℝ, v₀, v₁] := by
+    by_contra! hall
+    apply hTnc
     rw [collinear_iff_exists_forall_eq_smul_vadd]
-    refine ⟨v₀, v₁ -ᵥ v₀, fun p hp => ?_⟩
-    obtain ⟨r, hr⟩ := mem_affineSpan_pair_iff_exists_lineMap_eq.mp (hcol p (hAS hp))
-    exact ⟨r, by simpa [AffineMap.lineMap_apply] using hr.symm⟩
-  obtain ⟨v₂, hv₂S, hv₂_not⟩ := hex_v₂
-  have hne02 : v₀ ≠ v₂ := fun h => hv₂_not (h ▸ left_mem_affineSpan_pair ℝ v₀ v₁)
-  have hne12 : v₁ ≠ v₂ := fun h => hv₂_not (h ▸ right_mem_affineSpan_pair ℝ v₀ v₁)
-  have hpt_eq : ∀ p q : ℝ², p 0 = q 0 → p 1 = q 1 → p = q := by
-    intro p q h0 h1
-    ext i
-    fin_cases i <;> assumption
-  have hline_iff : ∀ a b p : ℝ², p ∈ line[ℝ, a, b] ↔
-      ∃ t : ℝ, (1 - t) * a 0 + t * b 0 = p 0 ∧ (1 - t) * a 1 + t * b 1 = p 1 := by
-    intro a b p
-    rw [mem_affineSpan_pair_iff_exists_lineMap_eq]
-    constructor
-    · rintro ⟨t, ht⟩
-      refine ⟨t, ?_, ?_⟩
-      · have := congrArg (fun x : ℝ² => x 0) ht
-        simpa [AffineMap.lineMap_apply_module] using this
-      · have := congrArg (fun x : ℝ² => x 1) ht
-        simpa [AffineMap.lineMap_apply_module] using this
-    · rintro ⟨t, h0, h1⟩
-      refine ⟨t, hpt_eq _ _ ?_ ?_⟩
-      · simpa [AffineMap.lineMap_apply_module] using h0
-      · simpa [AffineMap.lineMap_apply_module] using h1
-  let Δ : ℝ := (v₁ 0 - v₀ 0) * (v₂ 1 - v₀ 1) - (v₁ 1 - v₀ 1) * (v₂ 0 - v₀ 0)
-  have hΔ : Δ ≠ 0 := by
-    intro hΔ0
-    apply hv₂_not
-    rw [hline_iff]
-    by_cases h0 : v₁ 0 - v₀ 0 ≠ 0
-    · refine ⟨(v₂ 0 - v₀ 0) / (v₁ 0 - v₀ 0), ?_, ?_⟩
-      · field_simp [h0]
-        ring
-      · dsimp [Δ] at hΔ0
-        field_simp [h0]
-        linarith
-    · push Not at h0
-      have h1 : v₁ 1 - v₀ 1 ≠ 0 := by
-        intro h10
-        apply hne01
-        exact hpt_eq v₀ v₁ (by linarith) (by linarith)
-      refine ⟨(v₂ 1 - v₀ 1) / (v₁ 1 - v₀ 1), ?_, ?_⟩
-      · dsimp [Δ] at hΔ0
-        field_simp [h1]
-        linarith
-      · field_simp [h1]
-        ring
-  let w₁ : ℝ² → ℝ := fun p => ((p 0 - v₀ 0) * (v₂ 1 - v₀ 1) - (p 1 - v₀ 1) * (v₂ 0 - v₀ 0)) / Δ
-  let w₂ : ℝ² → ℝ := fun p => ((v₁ 0 - v₀ 0) * (p 1 - v₀ 1) - (v₁ 1 - v₀ 1) * (p 0 - v₀ 0)) / Δ
+    refine ⟨v₀, v₁ - v₀, fun p hp => ?_⟩
+    obtain ⟨t, ht⟩ := mem_line_iff_exists_param.mp (hall p hp)
+    exact ⟨t, by simpa [vadd_eq_add] using ht⟩
+  obtain ⟨v₂, hv₂T, hv₂_nmem⟩ := hex_v₂
+  have hne02 : v₀ ≠ v₂ := by
+    rintro rfl
+    exact hv₂_nmem (left_mem_affineSpan_pair ℝ v₀ v₁)
+  have hne12 : v₁ ≠ v₂ := by
+    rintro rfl
+    exact hv₂_nmem (right_mem_affineSpan_pair ℝ v₀ v₁)
+  have hdet_ne : det2 v₀ v₁ v₂ ≠ 0 := by
+    intro h0
+    exact hv₂_nmem ((mem_line_iff_det2_eq_zero hne01).mpr h0)
+  exact ⟨v₀, v₁, v₂, hTS hv₀T, hTS hv₁T, hTS hv₂T, hne01, hne02, hne12, hdet_ne⟩
+
+/-- Affine linearity of `det2 a b` with respect to barycentric coordinates. -/
+lemma det2_barycentric (a b v₀ v₁ v₂ p : ℝ²) {c₀ c₁ c₂ : ℝ}
+    (hsum : c₀ + c₁ + c₂ = 1)
+    (hx : c₀ * v₀ 0 + c₁ * v₁ 0 + c₂ * v₂ 0 = p 0)
+    (hy : c₀ * v₀ 1 + c₁ * v₁ 1 + c₂ * v₂ 1 = p 1) :
+    det2 a b p = c₀ * det2 a b v₀ + c₁ * det2 a b v₁ + c₂ * det2 a b v₂ := by
+  dsimp only [det2]
+  have hx' : p 0 - a 0 = c₀ * (v₀ 0 - a 0) + c₁ * (v₁ 0 - a 0) + c₂ * (v₂ 0 - a 0) := by
+    calc
+      p 0 - a 0 = (c₀ * v₀ 0 + c₁ * v₁ 0 + c₂ * v₂ 0) - (c₀ + c₁ + c₂) * a 0 := by
+        rw [hx, hsum, one_mul]
+      _ = c₀ * (v₀ 0 - a 0) + c₁ * (v₁ 0 - a 0) + c₂ * (v₂ 0 - a 0) := by ring
+  have hy' : p 1 - a 1 = c₀ * (v₀ 1 - a 1) + c₁ * (v₁ 1 - a 1) + c₂ * (v₂ 1 - a 1) := by
+    calc
+      p 1 - a 1 = (c₀ * v₀ 1 + c₁ * v₁ 1 + c₂ * v₂ 1) - (c₀ + c₁ + c₂) * a 1 := by
+        rw [hy, hsum, one_mul]
+      _ = c₀ * (v₀ 1 - a 1) + c₁ * (v₁ 1 - a 1) + c₂ * (v₂ 1 - a 1) := by ring
+  rw [hx', hy']
+  ring
+
+/-- Existence of canonical normalized Menelaus coordinates `(βL, γL)` for a vertex-avoiding
+four-point line `L`. -/
+lemma exists_menelaus_pair {S : Finset ℝ²} {v₀ v₁ v₂ : ℝ²} {w₀ w₁ w₂ : ℝ² → ℝ}
+    (hbary : ∀ p : ℝ², w₀ p + w₁ p + w₂ p = 1 ∧
+      w₀ p * v₀ 0 + w₁ p * v₁ 0 + w₂ p * v₂ 0 = p 0 ∧
+      w₀ p * v₀ 1 + w₁ p * v₁ 1 + w₂ p * v₂ 1 = p 1)
+    {L : AffineSubspace ℝ ℝ²} (hL : L ∈ linesWithPointsFor 4 (S : Set ℝ²))
+    (hv₀ : v₀ ∉ L) (hv₁ : v₁ ∉ L) (hv₂ : v₂ ∉ L) :
+    ∃ coeff : ℝ × ℝ, coeff.1 ≠ 0 ∧ coeff.2 ≠ 0 ∧
+      ∀ p : ℝ², p ∈ L ↔ w₀ p + coeff.1 * w₁ p + coeff.2 * w₂ p = 0 := by
+  have hcard4 : (S.filter (fun p => p ∈ L)).card = 4 :=
+    OMA.R_Erdos101_erdos_101_R33.four_points hL
+  have hgt1 : 1 < (S.filter (fun p => p ∈ L)).card := by omega
+  obtain ⟨a, haF, b, hbF, hab⟩ := Finset.one_lt_card.mp hgt1
+  have hLeq : line[ℝ, a, b] = L :=
+    OMA.R_Erdos101_erdos_101_R33.line_through hL
+      (Finset.mem_filter.mp haF).2 (Finset.mem_filter.mp hbF).2 hab
+  have hd₀ : det2 a b v₀ ≠ 0 := by
+    intro h0
+    exact hv₀ (hLeq ▸ (mem_line_iff_det2_eq_zero hab).mpr h0)
+  have hd₁ : det2 a b v₁ ≠ 0 := by
+    intro h0
+    exact hv₁ (hLeq ▸ (mem_line_iff_det2_eq_zero hab).mpr h0)
+  have hd₂ : det2 a b v₂ ≠ 0 := by
+    intro h0
+    exact hv₂ (hLeq ▸ (mem_line_iff_det2_eq_zero hab).mpr h0)
+  refine ⟨(det2 a b v₁ / det2 a b v₀, det2 a b v₂ / det2 a b v₀),
+    div_ne_zero hd₁ hd₀, div_ne_zero hd₂ hd₀, ?_⟩
+  intro p
+  rw [← hLeq, mem_line_iff_det2_eq_zero hab]
+  obtain ⟨hsum, hx, hy⟩ := hbary p
+  have hlin : det2 a b p =
+      w₀ p * det2 a b v₀ + w₁ p * det2 a b v₁ + w₂ p * det2 a b v₂ :=
+    det2_barycentric a b v₀ v₁ v₂ p hsum hx hy
+  have hdiv :
+      w₀ p + (det2 a b v₁ / det2 a b v₀) * w₁ p + (det2 a b v₂ / det2 a b v₀) * w₂ p =
+        det2 a b p / det2 a b v₀ := by
+    rw [hlin]
+    field_simp [hd₀]
+  rw [hdiv, div_eq_zero_iff]
+  exact ⟨fun h => Or.inl h, fun h => h.resolve_right hd₀⟩
+
+/-- Main proof of `OMA.R_Erdos101_erdos_101_R33.H1`. -/
+theorem main_proof : OMA.R_Erdos101_erdos_101_R33.H1 := by
+  intro S B hS5 hnc hB
+  obtain ⟨v₀, v₁, v₂, hv₀S, hv₁S, hv₂S, hne01, hne02, hne12, hΔ⟩ :=
+    exists_noncollinear_triangle hS5 hnc
+  let Δ : ℝ := det2 v₀ v₁ v₂
+  have hΔ' : Δ ≠ 0 := hΔ
+  let w₁ : ℝ² → ℝ := fun p =>
+    ((p 0 - v₀ 0) * (v₂ 1 - v₀ 1) - (p 1 - v₀ 1) * (v₂ 0 - v₀ 0)) / Δ
+  let w₂ : ℝ² → ℝ := fun p =>
+    ((v₁ 0 - v₀ 0) * (p 1 - v₀ 1) - (v₁ 1 - v₀ 1) * (p 0 - v₀ 0)) / Δ
   let w₀ : ℝ² → ℝ := fun p => 1 - w₁ p - w₂ p
   have hbary : ∀ p : ℝ², w₀ p + w₁ p + w₂ p = 1 ∧
       w₀ p * v₀ 0 + w₁ p * v₁ 0 + w₂ p * v₂ 0 = p 0 ∧
       w₀ p * v₀ 1 + w₁ p * v₁ 1 + w₂ p * v₂ 1 = p 1 := by
     intro p
-    refine ⟨by dsimp [w₀]; ring, ?_, ?_⟩
-    · dsimp [w₀, w₁, w₂]
-      field_simp [hΔ]
-      dsimp [Δ]
+    refine ⟨by dsimp only [w₀]; ring, ?_, ?_⟩
+    · dsimp only [w₀, w₁, w₂]
+      field_simp [hΔ']
+      dsimp only [Δ, det2]
       ring
-    · dsimp [w₀, w₁, w₂]
-      field_simp [hΔ]
-      dsimp [Δ]
+    · dsimp only [w₀, w₁, w₂]
+      field_simp [hΔ']
+      dsimp only [Δ, det2]
       ring
-  have hw₀v₀ : w₀ v₀ = 1 := by dsimp [w₀, w₁, w₂]; field_simp [hΔ]; dsimp [Δ]; ring
-  have hw₁v₀ : w₁ v₀ = 0 := by dsimp [w₁]; ring
-  have hw₂v₀ : w₂ v₀ = 0 := by dsimp [w₂]; ring
-  have hw₀v₁ : w₀ v₁ = 0 := by dsimp [w₀, w₁, w₂]; field_simp [hΔ]; dsimp [Δ]; ring
-  have hw₁v₁ : w₁ v₁ = 1 := by exact div_self hΔ
-  have hw₂v₁ : w₂ v₁ = 0 := by dsimp [w₂]; ring
-  have hw₀v₂ : w₀ v₂ = 0 := by dsimp [w₀, w₁, w₂]; field_simp [hΔ]; dsimp [Δ]; ring
-  have hw₁v₂ : w₁ v₂ = 0 := by dsimp [w₁]; ring
-  have hw₂v₂ : w₂ v₂ = 1 := by exact div_self hΔ
-  have hw_aff : ∀ a b p : ℝ², ∀ t : ℝ,
-      (1 - t) * a 0 + t * b 0 = p 0 → (1 - t) * a 1 + t * b 1 = p 1 →
-      w₀ p = (1 - t) * w₀ a + t * w₀ b ∧
-      w₁ p = (1 - t) * w₁ a + t * w₁ b ∧
-      w₂ p = (1 - t) * w₂ a + t * w₂ b := by
-    intro a b p t h0 h1
-    dsimp [w₀, w₁, w₂]
-    rw [← h0, ← h1]
-    refine ⟨?_, ?_, ?_⟩
-    · field_simp [hΔ]; dsimp [Δ]; ring
-    · field_simp [hΔ]; ring
-    · field_simp [hΔ]; ring
+  have hw₀v₀ : w₀ v₀ = 1 := by dsimp only [w₀, w₁, w₂]; field_simp [hΔ']; ring
+  have hw₁v₀ : w₁ v₀ = 0 := by dsimp only [w₁]; field_simp [hΔ']; ring
+  have hw₂v₀ : w₂ v₀ = 0 := by dsimp only [w₂]; field_simp [hΔ']; ring
+  have hw₀v₁ : w₀ v₁ = 0 := by dsimp only [w₀, w₁, w₂]; field_simp [hΔ']; dsimp only [Δ, det2]; ring
+  have hw₁v₁ : w₁ v₁ = 1 := by dsimp only [w₁]; field_simp [hΔ']; dsimp only [Δ, det2]
+  have hw₂v₁ : w₂ v₁ = 0 := by dsimp only [w₂]; field_simp [hΔ']; ring
+  have hw₀v₂ : w₀ v₂ = 0 := by dsimp only [w₀, w₁, w₂]; field_simp [hΔ']; dsimp only [Δ, det2]; ring
+  have hw₁v₂ : w₁ v₂ = 0 := by dsimp only [w₁]; field_simp [hΔ']; ring
+  have hw₂v₂ : w₂ v₂ = 1 := by dsimp only [w₂]; field_simp [hΔ']; dsimp only [Δ, det2]
   let B_trans : Finset (AffineSubspace ℝ ℝ²) :=
     B.filter (fun L => v₀ ∉ L ∧ v₁ ∉ L ∧ v₂ ∉ L)
-  let hasPair : AffineSubspace ℝ ℝ² → Prop :=
-    fun L => ∃ a b : ℝ², a ≠ b ∧ line[ℝ, a, b] = L
-  let aL : AffineSubspace ℝ ℝ² → ℝ² := fun L => if h : hasPair L then h.choose else 0
-  let bL : AffineSubspace ℝ ℝ² → ℝ² := fun L => if h : hasPair L then h.choose_spec.choose else 0
-  let c₀ : AffineSubspace ℝ ℝ² → ℝ := fun L => w₁ (aL L) * w₂ (bL L) - w₂ (aL L) * w₁ (bL L)
-  let c₁ : AffineSubspace ℝ ℝ² → ℝ := fun L => w₂ (aL L) * w₀ (bL L) - w₀ (aL L) * w₂ (bL L)
-  let c₂ : AffineSubspace ℝ ℝ² → ℝ := fun L => w₀ (aL L) * w₁ (bL L) - w₁ (aL L) * w₀ (bL L)
-  let β : AffineSubspace ℝ ℝ² → ℝ := fun L => c₁ L / c₀ L
-  let γ : AffineSubspace ℝ ℝ² → ℝ := fun L => c₂ L / c₀ L
+  have hMenEx : ∀ L ∈ B_trans, ∃ coeff : ℝ × ℝ, coeff.1 ≠ 0 ∧ coeff.2 ≠ 0 ∧
+      ∀ p : ℝ², p ∈ L ↔ w₀ p + coeff.1 * w₁ p + coeff.2 * w₂ p = 0 := by
+    intro L hL
+    obtain ⟨hLB, hv₀L, hv₁L, hv₂L⟩ := Finset.mem_filter.mp hL
+    exact exists_menelaus_pair hbary (hB L hLB) hv₀L hv₁L hv₂L
+  let β : AffineSubspace ℝ ℝ² → ℝ := fun L =>
+    if h : L ∈ B_trans then (hMenEx L h).choose.1 else 0
+  let γ : AffineSubspace ℝ ℝ² → ℝ := fun L =>
+    if h : L ∈ B_trans then (hMenEx L h).choose.2 else 0
   refine ⟨v₀, v₁, v₂, w₀, w₁, w₂, B_trans, β, γ,
     hv₀S, hv₁S, hv₂S, hne01, hne02, hne12, hbary,
     hw₀v₀, hw₁v₀, hw₂v₀, hw₀v₁, hw₁v₁, hw₂v₁, hw₀v₂, hw₁v₂, hw₂v₂, rfl, ?_⟩
   intro L hL
-  obtain ⟨hLB, hv₀L, hv₁L, hv₂L⟩ := Finset.mem_filter.mp hL
-  have hpairL : hasPair L := by
-    obtain ⟨⟨a, _, b, _, hab, he⟩, _⟩ := hB L hLB
-    exact ⟨a, b, hab, he⟩
-  have haLbL_ne : aL L ≠ bL L := by
-    dsimp [aL, bL]
-    rw [dif_pos hpairL, dif_pos hpairL]
-    exact hpairL.choose_spec.choose_spec.1
-  have hL_span : line[ℝ, aL L, bL L] = L := by
-    dsimp [aL, bL]
-    rw [dif_pos hpairL, dif_pos hpairL]
-    exact hpairL.choose_spec.choose_spec.2
-  let a := aL L
-  let b := bL L
-  have hdet_id : ∀ p : ℝ²,
-      c₀ L * w₀ p + c₁ L * w₁ p + c₂ L * w₂ p =
-        (w₁ b - w₁ a) * (w₂ p - w₂ a) - (w₂ b - w₂ a) * (w₁ p - w₁ a) := by
-    intro p
-    dsimp [c₀, c₁, c₂, a, b, w₀]
-    ring
-  have heq_det : ∀ p : ℝ², p ∈ L ↔ c₀ L * w₀ p + c₁ L * w₁ p + c₂ L * w₂ p = 0 := by
-    intro p
-    constructor
-    · intro hp
-      rw [← hL_span, hline_iff] at hp
-      obtain ⟨t, ht0, ht1⟩ := hp
-      obtain ⟨hw0, hw1, hw2⟩ := hw_aff a b p t ht0 ht1
-      rw [hw0, hw1, hw2]
-      dsimp [c₀, c₁, c₂, a, b]
-      ring
-    · intro hp0
-      rw [hdet_id p] at hp0
-      rw [← hL_span, hline_iff]
-      by_cases h1 : w₁ b - w₁ a ≠ 0
-      · let t : ℝ := (w₁ p - w₁ a) / (w₁ b - w₁ a)
-        have hwt1 : (1 - t) * w₁ a + t * w₁ b = w₁ p := by
-          dsimp [t]; field_simp [h1]; ring
-        have hwt2 : (1 - t) * w₂ a + t * w₂ b = w₂ p := by
-          dsimp [t]; field_simp [h1]; linarith
-        have hwt0 : (1 - t) * w₀ a + t * w₀ b = w₀ p := by
-          have ha_sum := (hbary a).1
-          have hb_sum := (hbary b).1
-          have hp_sum := (hbary p).1
-          linear_combination ((1 - t) * ha_sum + t * hb_sum - hp_sum) - hwt1 - hwt2
-        refine ⟨t, ?_, ?_⟩
-        · rw [← (hbary a).2.1, ← (hbary b).2.1, ← (hbary p).2.1]
-          calc
-            (1 - t) * (w₀ a * v₀ 0 + w₁ a * v₁ 0 + w₂ a * v₂ 0) +
-                t * (w₀ b * v₀ 0 + w₁ b * v₁ 0 + w₂ b * v₂ 0)
-                = ((1 - t) * w₀ a + t * w₀ b) * v₀ 0 + ((1 - t) * w₁ a + t * w₁ b) * v₁ 0 +
-                    ((1 - t) * w₂ a + t * w₂ b) * v₂ 0 := by ring
-            _ = w₀ p * v₀ 0 + w₁ p * v₁ 0 + w₂ p * v₂ 0 := by rw [hwt0, hwt1, hwt2]
-        · rw [← (hbary a).2.2, ← (hbary b).2.2, ← (hbary p).2.2]
-          calc
-            (1 - t) * (w₀ a * v₀ 1 + w₁ a * v₁ 1 + w₂ a * v₂ 1) +
-                t * (w₀ b * v₀ 1 + w₁ b * v₁ 1 + w₂ b * v₂ 1)
-                = ((1 - t) * w₀ a + t * w₀ b) * v₀ 1 + ((1 - t) * w₁ a + t * w₁ b) * v₁ 1 +
-                    ((1 - t) * w₂ a + t * w₂ b) * v₂ 1 := by ring
-            _ = w₀ p * v₀ 1 + w₁ p * v₁ 1 + w₂ p * v₂ 1 := by rw [hwt0, hwt1, hwt2]
-      · push Not at h1
-        have h2 : w₂ b - w₂ a ≠ 0 := by
-          intro h20
-          apply haLbL_ne
-          have hw1eq : w₁ a = w₁ b := by linarith
-          have hw2eq : w₂ a = w₂ b := by linarith
-          have hw0eq : w₀ a = w₀ b := by
-            have ha_sum := (hbary a).1
-            have hb_sum := (hbary b).1
-            linarith
-          apply hpt_eq
-          · have ha0 := (hbary a).2.1
-            have hb0 := (hbary b).2.1
-            rw [← ha0, ← hb0, hw0eq, hw1eq, hw2eq]
-          · have ha1 := (hbary a).2.2
-            have hb1 := (hbary b).2.2
-            rw [← ha1, ← hb1, hw0eq, hw1eq, hw2eq]
-        let t : ℝ := (w₂ p - w₂ a) / (w₂ b - w₂ a)
-        have hwt2 : (1 - t) * w₂ a + t * w₂ b = w₂ p := by
-          dsimp [t]; field_simp [h2]; ring
-        have hwt1 : (1 - t) * w₁ a + t * w₁ b = w₁ p := by
-          have hw1eq : w₁ b = w₁ a := by linarith
-          rw [hw1eq] at hp0 ⊢
-          rw [sub_self, zero_mul, zero_sub, neg_eq_zero, mul_eq_zero] at hp0
-          rcases hp0 with hzero | h1p
-          · exact False.elim (h2 hzero)
-          · linarith
-        have hwt0 : (1 - t) * w₀ a + t * w₀ b = w₀ p := by
-          have ha_sum := (hbary a).1
-          have hb_sum := (hbary b).1
-          have hp_sum := (hbary p).1
-          linear_combination ((1 - t) * ha_sum + t * hb_sum - hp_sum) - hwt1 - hwt2
-        refine ⟨t, ?_, ?_⟩
-        · rw [← (hbary a).2.1, ← (hbary b).2.1, ← (hbary p).2.1]
-          calc
-            (1 - t) * (w₀ a * v₀ 0 + w₁ a * v₁ 0 + w₂ a * v₂ 0) +
-                t * (w₀ b * v₀ 0 + w₁ b * v₁ 0 + w₂ b * v₂ 0)
-                = ((1 - t) * w₀ a + t * w₀ b) * v₀ 0 + ((1 - t) * w₁ a + t * w₁ b) * v₁ 0 +
-                    ((1 - t) * w₂ a + t * w₂ b) * v₂ 0 := by ring
-            _ = w₀ p * v₀ 0 + w₁ p * v₁ 0 + w₂ p * v₂ 0 := by rw [hwt0, hwt1, hwt2]
-        · rw [← (hbary a).2.2, ← (hbary b).2.2, ← (hbary p).2.2]
-          calc
-            (1 - t) * (w₀ a * v₀ 1 + w₁ a * v₁ 1 + w₂ a * v₂ 1) +
-                t * (w₀ b * v₀ 1 + w₁ b * v₁ 1 + w₂ b * v₂ 1)
-                = ((1 - t) * w₀ a + t * w₀ b) * v₀ 1 + ((1 - t) * w₁ a + t * w₁ b) * v₁ 1 +
-                    ((1 - t) * w₂ a + t * w₂ b) * v₂ 1 := by ring
-            _ = w₀ p * v₀ 1 + w₁ p * v₁ 1 + w₂ p * v₂ 1 := by rw [hwt0, hwt1, hwt2]
-  have hc₀ : c₀ L ≠ 0 := by
-    intro h0
-    apply hv₀L
-    rw [heq_det v₀, hw₀v₀, hw₁v₀, hw₂v₀, h0]
-    ring
-  have hc₁ : c₁ L ≠ 0 := by
-    intro h1
-    apply hv₁L
-    rw [heq_det v₁, hw₀v₁, hw₁v₁, hw₂v₁, h1]
-    ring
-  have hc₂ : c₂ L ≠ 0 := by
-    intro h2
-    apply hv₂L
-    rw [heq_det v₂, hw₀v₂, hw₁v₂, hw₂v₂, h2]
-    ring
-  have hratio : ∀ r0 r1 r2 x0 x1 x2 : ℝ, r0 ≠ 0 →
-      (r0 * x0 + r1 * x1 + r2 * x2 = 0 ↔ x0 + (r1 / r0) * x1 + (r2 / r0) * x2 = 0) := by
-    intro r0 r1 r2 x0 x1 x2 hr0
-    constructor
-    · intro h
-      have h1 : x0 + (r1 / r0) * x1 + (r2 / r0) * x2 = (r0 * x0 + r1 * x1 + r2 * x2) / r0 := by
-        field_simp [hr0]
-      rw [h1, h, zero_div]
-    · intro h
-      have h1 : r0 * x0 + r1 * x1 + r2 * x2 = r0 * (x0 + (r1 / r0) * x1 + (r2 / r0) * x2) := by
-        field_simp [hr0]
-      rw [h1, h, mul_zero]
-  refine ⟨div_ne_zero hc₁ hc₀, div_ne_zero hc₂ hc₀, fun p => ?_⟩
-  exact (heq_det p).trans (hratio (c₀ L) (c₁ L) (c₂ L) (w₀ p) (w₁ p) (w₂ p) hc₀)
+  dsimp only [β, γ]
+  rw [dif_pos hL, dif_pos hL]
+  exact (hMenEx L hL).choose_spec
+
+end Erdos101BarycentricMenelaus
+
+theorem OMA.solution : OMA.R_Erdos101_erdos_101_R33.H1 :=
+  Erdos101BarycentricMenelaus.main_proof

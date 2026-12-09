@@ -3,9 +3,7 @@ import Mathlib
 
 /-! Proof of the abundancy upper-bound step. -/
 
-namespace ProofR2H1R3H1R2H3R2H2
-
-theorem h2 : OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H1_R2_H3_R2.H2 := by
+theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H1_R2_H3_R2.H2 := by
   intro n hn
   dsimp only
   set S := n.primeFactors.filter (fun p => p ≠ 2 ∧ n.factorization p = 1)
@@ -46,8 +44,3 @@ theorem h2 : OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H1_R2_H3_R2.H2 := by
       simpa only [Nat.cast_mul, Nat.cast_prod, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat] using hint
     exact_mod_cast casted
   exact ⟨hoddtwo, hStwo0, hnat⟩
-
-end ProofR2H1R3H1R2H3R2H2
-
-theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H1_R3_H1_R2_H3_R2.H2 :=
-  ProofR2H1R3H1R2H3R2H2.h2

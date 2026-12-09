@@ -6,17 +6,15 @@ import Mathlib
 
 open OMA.S_arxiv_2302_10378 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2302_10378.main := by
-  have d2 : ∀ z : Fin 2 → ℝ, (M24 z).det = -(z 0 ^ 2 + z 1 ^ 2) := by
-    intro z
+  have d2 (z : Fin 2 → ℝ) : (M24 z).det = -(z 0 ^ 2 + z 1 ^ 2) := by
     simp [M24, Matrix.det_fin_two]
     ring
-  have d4 : ∀ z : Fin 3 → ℝ, (M37 z).det = (z 0 ^ 2 + z 1 ^ 2) ^ 2 + 4 * z 2 ^ 4 := by
-    intro z
+  have d4 (z : Fin 3 → ℝ) : (M37 z).det = (z 0 ^ 2 + z 1 ^ 2) ^ 2 + 4 * z 2 ^ 4 := by
     simp [M37, Matrix.det_succ_row_zero, Fin.sum_univ_succ, Fin.succAbove, Matrix.submatrix]
     ring
   refine ⟨fun z => ⟨?_, ?_, d2 z, ?_⟩, fun z => ⟨?_, ?_, d4 z, ?_⟩, ?_⟩
   · ext i j
-    fin_cases i <;> fin_cases j <;> simp [M24, Matrix.transpose]
+    fin_cases i <;> fin_cases j <;> simp [M24]
   · intro i j
     fin_cases i <;> fin_cases j <;> simp [M24]
   · intro hz
@@ -27,13 +25,9 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2302_10378.main := by
       apply hz
       ext i
       fin_cases i <;> simp [hc.1, hc.2]
-    rcases h with h | h
-    · have := pow_pos (sq_pos_of_ne_zero h) 1
-      nlinarith [sq_nonneg (z 1)]
-    · have := pow_pos (sq_pos_of_ne_zero h) 1
-      nlinarith [sq_nonneg (z 0)]
+    rcases h with h | h <;> nlinarith [sq_pos_of_ne_zero h, sq_nonneg (z 0), sq_nonneg (z 1)]
   · ext i j
-    fin_cases i <;> fin_cases j <;> simp [M37, Matrix.transpose]
+    fin_cases i <;> fin_cases j <;> simp [M37]
   · intro i j
     fin_cases i <;> fin_cases j <;> simp [M37] <;>
       first
@@ -64,3 +58,4 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2302_10378.main := by
   · intro s x
     simp [g, M37, Matrix.mulVec, dotProduct, Fin.sum_univ_succ]
     ring
+

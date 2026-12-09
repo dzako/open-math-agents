@@ -13,86 +13,28 @@ open scoped BigOperators
 private noncomputable def eChar (p : ℕ) (t : ZMod p) : ℂ :=
   Complex.exp (2 * Real.pi * Complex.I * ((t.val : ℕ) : ℂ) / (p : ℂ))
 
+lemma eS {p : ℕ} [Fact p.Prime] (a : ZMod p) : eChar p a = ZMod.stdAddChar a := by
+  rw [ZMod.stdAddChar_apply, ZMod.toCircle_apply]; rfl
+
 lemma eChar_add {p : ℕ} [Fact p.Prime] (a b : ZMod p) :
     eChar p (a + b) = eChar p a * eChar p b := by
-  have hp : (p : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Fact.out : p.Prime).ne_zero
-  unfold eChar
-  rw [← Complex.exp_add]
-  have hval : ((a + b).val : ℕ) + p * ((a.val + b.val) / p) = a.val + b.val := by
-    rw [ZMod.val_add]
-    exact Nat.mod_add_div (a.val + b.val) p
-  set q : ℕ := (a.val + b.val) / p
-  have hdiff :
-      2 * Real.pi * Complex.I * (((a + b).val : ℕ) : ℂ) / (p : ℂ) -
-        (2 * Real.pi * Complex.I * ((a.val : ℕ) : ℂ) / (p : ℂ) +
-          2 * Real.pi * Complex.I * ((b.val : ℕ) : ℂ) / (p : ℂ)) =
-      (-(q : ℤ) : ℂ) * (2 * Real.pi * Complex.I) := by
-    have hvalC : (((a + b).val : ℕ) : ℂ) + (p : ℂ) * (q : ℂ) = (a.val : ℂ) + (b.val : ℂ) := by
-      exact_mod_cast hval
-    have hsub : (((a + b).val : ℕ) : ℂ) - (a.val : ℂ) - (b.val : ℂ) = -((p : ℂ) * (q : ℂ)) := by
-      linear_combination hvalC
-    calc
-      2 * Real.pi * Complex.I * (((a + b).val : ℕ) : ℂ) / (p : ℂ) -
-        (2 * Real.pi * Complex.I * ((a.val : ℕ) : ℂ) / (p : ℂ) +
-          2 * Real.pi * Complex.I * ((b.val : ℕ) : ℂ) / (p : ℂ))
-          = (2 * Real.pi * Complex.I / (p : ℂ)) * ((((a + b).val : ℕ) : ℂ) - (a.val : ℂ) - (b.val : ℂ)) := by ring
-      _ = (2 * Real.pi * Complex.I / (p : ℂ)) * (-((p : ℂ) * (q : ℂ))) := by rw [hsub]
-      _ = (-(q : ℤ) : ℂ) * (2 * Real.pi * Complex.I) := by push_cast; field_simp [hp]
-  rw [Complex.exp_eq_exp_iff_exists_int]
-  exact ⟨-(q : ℤ), by push_cast; linear_combination hdiff⟩
-
-lemma eChar_zero (p : ℕ) [NeZero p] : eChar p 0 = 1 := by
-  unfold eChar; simp
+  simp [eS, AddChar.map_add_eq_mul]
 
 lemma eChar_neg {p : ℕ} [Fact p.Prime] (a : ZMod p) :
     starRingEnd ℂ (eChar p a) = eChar p (-a) := by
-  have hconj : starRingEnd ℂ (eChar p a) =
-      Complex.exp (-(2 * Real.pi * Complex.I * ((a.val : ℕ) : ℂ) / (p : ℂ))) := by
-    unfold eChar
-    rw [← Complex.exp_conj]
-    congr 1
-    simp only [map_div₀, map_mul, Complex.conj_I, Complex.conj_ofReal, map_natCast, map_ofNat]
-    ring
-  rw [hconj]
-  have hprod : eChar p (-a) * eChar p a = 1 := by
-    rw [← eChar_add, neg_add_cancel, eChar_zero]
-  have hprod2 : Complex.exp (-(2 * Real.pi * Complex.I * ((a.val : ℕ) : ℂ) / (p : ℂ))) * eChar p a = 1 := by
-    unfold eChar
-    rw [← Complex.exp_add, neg_add_cancel, Complex.exp_zero]
-  exact mul_right_cancel₀ (Complex.exp_ne_zero _) (hprod2.trans hprod.symm)
+  rw [eS, eS, ZMod.stdAddChar_apply, ZMod.stdAddChar_apply, AddChar.map_neg_eq_inv, Circle.coe_inv_eq_conj]
 
 lemma sum_eChar_mul {p : ℕ} [Fact p.Prime] (y : ZMod p) :
     ∑ ξ : ZMod p, eChar p (y * ξ) = if y = 0 then (p : ℂ) else 0 := by
-  split_ifs with hy
-  · subst hy; simp [eChar_zero]
-  · have hshift : eChar p y * ∑ ξ : ZMod p, eChar p (y * ξ) = ∑ ξ : ZMod p, eChar p (y * ξ) := by
-      rw [Finset.mul_sum]
-      refine Fintype.sum_equiv (Equiv.addLeft (1 : ZMod p)) _ _ fun ξ => ?_
-      rw [← eChar_add]; congr 1; change y + y * ξ = y * (1 + ξ); ring
-    have hne : eChar p y ≠ 1 := by
-      intro h1
-      rw [eChar, Complex.exp_eq_one_iff] at h1
-      obtain ⟨n, hn⟩ := h1
-      have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast (Fact.out : p.Prime).pos
-      have hp_ne : (p : ℂ) ≠ 0 := by exact_mod_cast (Fact.out : p.Prime).ne_zero
-      have h2piI : (2 : ℂ) * Real.pi * Complex.I ≠ 0 := by simp [Real.pi_ne_zero, Complex.I_ne_zero]
-      have hdiv : ((y.val : ℕ) : ℂ) / (p : ℂ) = (n : ℂ) := by
-        apply mul_left_cancel₀ h2piI
-        have : 2 * Real.pi * Complex.I * ((y.val : ℕ) : ℂ) / (p : ℂ) =
-            2 * Real.pi * Complex.I * (((y.val : ℕ) : ℂ) / (p : ℂ)) := by ring
-        rw [← this, hn]; ring
-      have hmul : ((y.val : ℕ) : ℂ) = (n : ℂ) * (p : ℂ) := (div_eq_iff hp_ne).mp hdiv
-      have hmulR : (y.val : ℝ) = (n : ℝ) * (p : ℝ) := by exact_mod_cast hmul
-      have hy0 : 0 < y.val := Nat.pos_of_ne_zero (fun h => hy ((ZMod.val_eq_zero y).mp h))
-      have hylt : y.val < p := ZMod.val_lt y
-      have hn_pos : (0 : ℝ) < (n : ℝ) := by nlinarith [show (0 : ℝ) < (y.val : ℝ) by exact_mod_cast hy0]
-      have hn_lt : (n : ℝ) < 1 := by nlinarith [show (y.val : ℝ) < (p : ℝ) by exact_mod_cast hylt]
-      have hn_pos_z : (0 : ℤ) < n := by exact_mod_cast hn_pos
-      have hn1 : 1 ≤ n := by omega
-      have hn0 : n < 1 := by exact_mod_cast hn_lt
-      omega
-    have hzero : (eChar p y - 1) * ∑ ξ : ZMod p, eChar p (y * ξ) = 0 := by linear_combination hshift
-    exact (mul_eq_zero.mp hzero).resolve_left (sub_ne_zero.mpr hne)
+  simp_rw [eS, mul_comm y, AddChar.sum_mulShift y (ZMod.isPrimitive_stdAddChar p), ZMod.card]
+  push_cast; rfl
+
+lemma nsq {p : ℕ} [Fact p.Prime] (g : ZMod p → ℝ) (ξ : ZMod p) :
+    (‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ : ℂ) ^ 2 =
+      ∑ x : ZMod p, ∑ y : ZMod p, (g x : ℂ) * (g y : ℂ) * eChar p ((x - y) * ξ) := by
+  rw [← Complex.mul_conj', map_sum, sum_mul_sum]
+  refine sum_congr rfl fun x _ => sum_congr rfl fun y _ => ?_
+  rw [map_mul, Complex.conj_ofReal, eChar_neg, sub_mul, sub_eq_add_neg, eChar_add]; ring
 
 lemma parseval_sq {p : ℕ} [Fact p.Prime] (g : ZMod p → ℝ) :
     ∑ ξ : ZMod p, ‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ ^ 2 =
@@ -100,22 +42,7 @@ lemma parseval_sq {p : ℕ} [Fact p.Prime] (g : ZMod p → ℝ) :
   have hC : ((∑ ξ : ZMod p, ‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ ^ 2 : ℝ) : ℂ) =
       (((p : ℝ) * ∑ x : ZMod p, g x ^ 2 : ℝ) : ℂ) := by
     push_cast
-    have hnorm : ∀ ξ : ZMod p,
-        (‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ : ℂ) ^ 2 =
-        ∑ x : ZMod p, ∑ y : ZMod p, (g x : ℂ) * (g y : ℂ) * eChar p ((x - y) * ξ) := by
-      intro ξ
-      rw [← Complex.mul_conj', map_sum, Finset.sum_mul]
-      refine Finset.sum_congr rfl fun x _ => ?_
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun y _ => ?_
-      rw [map_mul, Complex.conj_ofReal, eChar_neg]
-      have hmul : eChar p (x * ξ) * eChar p (-(y * ξ)) = eChar p ((x - y) * ξ) := by
-        rw [← eChar_add]; congr 1; ring
-      calc
-        (g x : ℂ) * eChar p (x * ξ) * ((g y : ℂ) * eChar p (-(y * ξ)))
-            = (g x : ℂ) * (g y : ℂ) * (eChar p (x * ξ) * eChar p (-(y * ξ))) := by ring
-        _ = (g x : ℂ) * (g y : ℂ) * eChar p ((x - y) * ξ) := by rw [hmul]
-    simp_rw [hnorm]
+    simp_rw [nsq]
     rw [Finset.sum_comm]
     have hswap : ∀ x : ZMod p,
         ∑ ξ : ZMod p, ∑ y : ZMod p, (g x : ℂ) * (g y : ℂ) * eChar p ((x - y) * ξ) =
@@ -145,19 +72,7 @@ lemma parseval_fourth {p : ℕ} [Fact p.Prime] (g : ZMod p → ℝ) :
         ∑ x : ZMod p, ∑ y : ZMod p, ∑ u : ZMod p, ∑ v : ZMod p,
           (g x : ℂ) * (g y : ℂ) * (g u : ℂ) * (g v : ℂ) * eChar p ((x - y + u - v) * ξ) := by
       intro ξ
-      have hsq : (‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ : ℂ) ^ 2 =
-          ∑ x : ZMod p, ∑ y : ZMod p, (g x : ℂ) * (g y : ℂ) * eChar p ((x - y) * ξ) := by
-        rw [← Complex.mul_conj', map_sum, Finset.sum_mul]
-        refine Finset.sum_congr rfl fun x _ => ?_
-        rw [Finset.mul_sum]
-        refine Finset.sum_congr rfl fun y _ => ?_
-        rw [map_mul, Complex.conj_ofReal, eChar_neg]
-        have hmul : eChar p (x * ξ) * eChar p (-(y * ξ)) = eChar p ((x - y) * ξ) := by
-          rw [← eChar_add]; congr 1; ring
-        calc
-          (g x : ℂ) * eChar p (x * ξ) * ((g y : ℂ) * eChar p (-(y * ξ)))
-              = (g x : ℂ) * (g y : ℂ) * (eChar p (x * ξ) * eChar p (-(y * ξ))) := by ring
-          _ = (g x : ℂ) * (g y : ℂ) * eChar p ((x - y) * ξ) := by rw [hmul]
+      have hsq := nsq g ξ
       have h4 : (‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ : ℂ) ^ 4 =
           ((‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ : ℂ) ^ 2) *
           ((‖∑ x : ZMod p, (g x : ℂ) * eChar p (x * ξ)‖ : ℂ) ^ 2) := by ring
@@ -169,13 +84,7 @@ lemma parseval_fourth {p : ℕ} [Fact p.Prime] (g : ZMod p → ℝ) :
       refine Finset.sum_congr rfl fun u _ => ?_
       rw [Finset.mul_sum]
       refine Finset.sum_congr rfl fun v _ => ?_
-      have hmul : eChar p ((x - y) * ξ) * eChar p ((u - v) * ξ) = eChar p ((x - y + u - v) * ξ) := by
-        rw [← eChar_add]; congr 1; ring
-      calc
-        (g x : ℂ) * (g y : ℂ) * eChar p ((x - y) * ξ) * ((g u : ℂ) * (g v : ℂ) * eChar p ((u - v) * ξ))
-            = (g x : ℂ) * (g y : ℂ) * (g u : ℂ) * (g v : ℂ) *
-                (eChar p ((x - y) * ξ) * eChar p ((u - v) * ξ)) := by ring
-        _ = (g x : ℂ) * (g y : ℂ) * (g u : ℂ) * (g v : ℂ) * eChar p ((x - y + u - v) * ξ) := by rw [hmul]
+      rw [show (x - y + u - v) * ξ = (x - y) * ξ + (u - v) * ξ by ring, eChar_add]; ring
     simp_rw [hnorm4]
     rw [Finset.sum_comm]
     have hpull : ∀ x : ZMod p,

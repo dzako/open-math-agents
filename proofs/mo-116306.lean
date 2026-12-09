@@ -8,9 +8,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_116306.main := by
     change HasDerivAt (fun x : ℝ => f (x + 2 * Real.pi)) ((1 : ℝ) • deriv f (t + 2 * Real.pi)) t at h₁
     rw [funext ha] at h₁
     have hh := h₁.unique (hf t).hasDerivAt.neg
-    simp only [one_smul] at hh
-    dsimp [D]
-    rw [hh, mul_neg]
+    rw [one_smul] at hh
+    simpa [D, hh]
   have hA (x : ℝ) : HasDerivAt a (2 / (1 + x^2)) x := by
     simpa [a, div_eq_mul_inv] using ((Real.hasDerivAt_arctan x).const_mul 2).sub_const (Real.pi / 2)
   have hB (x : ℝ) : HasDerivAt b (-(2 / (1 + x^2))) x := by
@@ -24,16 +23,18 @@ theorem OMA.solution : type_of% @OMA.S_mo_116306.main := by
     rw [one_div, Real.arctan_inv_of_neg hx]
     ring
   have hden (x : ℝ) : (1 + (x : ℂ)^2) ≠ 0 := by
-    exact_mod_cast (show (1 + x^2 : ℝ) ≠ 0 by positivity)
+    exact_mod_cast (by positivity : (1 + x^2 : ℝ) ≠ 0)
   refine ⟨hD, ?_, ?_, ?_, ?_⟩
   · intro x
     rw [((hf (a x)).hasDerivAt.scomp x (hA x)).deriv]
-    simp only [Complex.real_smul, Complex.ofReal_div, Complex.ofReal_add, Complex.ofReal_one, Complex.ofReal_pow, Complex.ofReal_ofNat]
+    simp only [Complex.real_smul]
+    push_cast
     dsimp only [D]
     field_simp [hden x] <;> ring
   · intro x
     rw [((hf (b x)).hasDerivAt.scomp x (hB x)).deriv]
-    simp only [Complex.real_smul, Complex.ofReal_neg, Complex.ofReal_div, Complex.ofReal_add, Complex.ofReal_one, Complex.ofReal_pow, Complex.ofReal_ofNat]
+    simp only [Complex.real_smul]
+    push_cast
     dsimp only [D]
     field_simp [hden x] <;> ring
   · intro x hx

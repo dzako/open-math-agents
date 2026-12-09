@@ -66,17 +66,11 @@ theorem fin_U0 : IsOfFinOrder (coxeterMatrix U0) :=
 /-- The three reflections of `U0` written out. -/
 noncomputable def r0 (x : Fin 3 → ℝ) : Fin 3 → ℝ := ![-x 0 + 2 * x 1 - 2 * x 2, x 1, x 2]
 noncomputable def r1 (x : Fin 3 → ℝ) : Fin 3 → ℝ := ![x 0, 2 * x 0 - x 1 + 2 * x 2, x 2]
-noncomputable def r2 (x : Fin 3 → ℝ) : Fin 3 → ℝ := ![x 0, x 1, -2 * x 0 + 2 * x 1 - x 2]
-
 theorem sp0 (x : Fin 3 → ℝ) : scalarProd U0 x (stdVec 0) = x 0 - x 1 + x 2 := by
   simp [scalarProd, gram_U0, stdVec, Matrix.mulVec, dotProduct, Fin.sum_univ_three,
     Pi.single_apply] <;> ring
 
 theorem sp1 (x : Fin 3 → ℝ) : scalarProd U0 x (stdVec 1) = -x 0 + x 1 - x 2 := by
-  simp [scalarProd, gram_U0, stdVec, Matrix.mulVec, dotProduct, Fin.sum_univ_three,
-    Pi.single_apply] <;> ring
-
-theorem sp2 (x : Fin 3 → ℝ) : scalarProd U0 x (stdVec 2) = x 0 - x 1 + x 2 := by
   simp [scalarProd, gram_U0, stdVec, Matrix.mulVec, dotProduct, Fin.sum_univ_three,
     Pi.single_apply] <;> ring
 
@@ -90,11 +84,6 @@ theorem sRefl1 : sRefl U0 1 = r1 := by
   simp only [sRefl, sp1]
   fin_cases j <;> simp [r1, stdVec, Pi.single_apply] <;> ring
 
-theorem sRefl2 : sRefl U0 2 = r2 := by
-  funext x j
-  simp only [sRefl, sp2]
-  fin_cases j <;> simp [r2, stdVec, Pi.single_apply] <;> ring
-
 theorem r0_inv : Function.Involutive r0 := by
   intro x
   funext j
@@ -104,13 +93,6 @@ theorem r1_inv : Function.Involutive r1 := by
   intro x
   funext j
   fin_cases j <;> simp [r1] <;> ring
-
-/-- Control: the product `s_1 s_2 s_3` of the three reflections is the Coxeter matrix. -/
-theorem controls_product (x : Fin 3 → ℝ) :
-    sRefl U0 0 (sRefl U0 1 (sRefl U0 2 x)) = coxeterMatrix U0 *ᵥ x := by
-  rw [sRefl0, sRefl1, sRefl2, coxeter_U0]
-  funext j
-  fin_cases j <;> simp [r0, r1, r2, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> ring
 
 noncomputable def σ0 : Equiv.Perm (Fin 3 → ℝ) := Function.Involutive.toPerm r0 r0_inv
 noncomputable def σ1 : Equiv.Perm (Fin 3 → ℝ) := Function.Involutive.toPerm r1 r1_inv

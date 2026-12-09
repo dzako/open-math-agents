@@ -11,10 +11,7 @@ take `c n` to be the infimum of the admissible `ε` at `n`, plus `1 / n`.
 open Filter Asymptotics
 open scoped Topology
 
-namespace F2E933
-
-theorem diag : ∀ F : ℕ → ℝ, (∀ ε > (0 : ℝ), ∀ᶠ n : ℕ in atTop, F n < (n : ℝ) ^ (1 + ε)) →
-    ∃ c : ℕ → ℝ, (c =o[atTop] (1 : ℕ → ℝ)) ∧ ∀ᶠ n in atTop, F n < (n : ℝ) ^ (1 + c n) := by
+theorem OMA.solution : OMA.R_Erdos933_erdos_933_variants_mahler_R1.H2 := by
   intro F hF
   have hbdd : ∀ n : ℕ, BddBelow {ε : ℝ | 0 < ε ∧ F n < (n : ℝ) ^ (1 + ε)} :=
     fun n => ⟨0, fun ε hε => hε.1.le⟩
@@ -54,8 +51,3 @@ theorem diag : ∀ F : ℕ → ℝ, (∀ ε > (0 : ℝ), ∀ᶠ n : ℕ in atTop
     refine lt_of_lt_of_le hε.2 ?_
     apply Real.rpow_le_rpow_of_exponent_le (by exact_mod_cast h1)
     linarith
-
-end F2E933
-
-theorem OMA.solution : OMA.R_Erdos933_erdos_933_variants_mahler_R1.H2 :=
-  F2E933.diag

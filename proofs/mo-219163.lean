@@ -3,36 +3,27 @@ import Mathlib
 
 open OMA.S_mo_219163
 
-theorem OMA.AY219163.expb (x : ℝ) (hx : |x| ≤ 1) :
+theorem OMA.AY219163.expb (x : ℝ) (hx : 0 ≤ x) (h1 : x ≤ 1) :
     |Real.exp x - ∑ i ∈ Finset.range 8, x ^ i / (Nat.factorial i)| ≤
-      |x| ^ 8 * ((Nat.succ 8 : ℝ) / ((Nat.factorial 8 : ℝ) * 8)) :=
-  Real.exp_bound hx (by norm_num)
+      x ^ 8 * ((Nat.succ 8 : ℝ) / ((Nat.factorial 8 : ℝ) * 8)) := by
+  have habs : |x| ≤ 1 := by rwa [abs_of_nonneg hx]
+  simpa only [abs_of_nonneg hx, Nat.cast_ofNat] using Real.exp_bound habs (show 0 < 8 by norm_num)
 
 theorem OMA.AY219163.logpi_gt : (1.144729885 : ℝ) < Real.log Real.pi := by
-  rw [Real.lt_log_iff_exp_lt Real.pi_pos]
-  have e1 : (1.144729885 : ℝ) = 1 + 0.144729885 := by norm_num
-  rw [e1, Real.exp_add]
-  have hb := OMA.AY219163.expb 0.144729885 (by rw [abs_of_pos (by norm_num)]; norm_num)
-  have hx : |(0.144729885 : ℝ)| = 0.144729885 := abs_of_pos (by norm_num)
-  rw [hx] at hb
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.factorial] at hb
-  have h2 := (abs_le.1 hb).2
-  norm_num at h2
+  rw [Real.lt_log_iff_exp_lt Real.pi_pos,
+    show (1.144729885 : ℝ) = 1 + 0.144729885 by norm_num, Real.exp_add]
+  have h2 := (abs_le.mp (OMA.AY219163.expb 0.144729885 (by norm_num) (by norm_num))).2
+  norm_num [Finset.sum_range_succ, Nat.factorial] at h2
   have he := Real.exp_one_lt_d9
   have hp := Real.pi_gt_d20
   have hpos := Real.exp_pos (0.144729885 : ℝ)
   nlinarith [Real.exp_pos 1]
 
 theorem OMA.AY219163.logpi_lt : Real.log Real.pi < (1.1447298865 : ℝ) := by
-  rw [Real.log_lt_iff_lt_exp Real.pi_pos]
-  have e1 : (1.1447298865 : ℝ) = 1 + 0.1447298865 := by norm_num
-  rw [e1, Real.exp_add]
-  have hb := OMA.AY219163.expb 0.1447298865 (by rw [abs_of_pos (by norm_num)]; norm_num)
-  have hx : |(0.1447298865 : ℝ)| = 0.1447298865 := abs_of_pos (by norm_num)
-  rw [hx] at hb
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero, Nat.factorial] at hb
-  have h2 := (abs_le.1 hb).1
-  norm_num at h2
+  rw [Real.log_lt_iff_lt_exp Real.pi_pos,
+    show (1.1447298865 : ℝ) = 1 + 0.1447298865 by norm_num, Real.exp_add]
+  have h2 := (abs_le.mp (OMA.AY219163.expb 0.1447298865 (by norm_num) (by norm_num))).1
+  norm_num [Finset.sum_range_succ, Nat.factorial] at h2
   have he := Real.exp_one_gt_d9
   have hp := Real.pi_lt_d20
   have hpos := Real.exp_pos (0.1447298865 : ℝ)

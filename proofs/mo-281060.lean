@@ -14,10 +14,9 @@ def w : FreeGroup (Fin 2) := (FreeGroup.of 1 * FreeGroup.of 0 ^ 2) ^ 4
 
 lemma w_ker : w ∈ (FreeGroup.lift gen).ker := by
   rw [MonoidHom.mem_ker]
-  simp only [w, map_pow, map_mul, FreeGroup.lift_apply_of]
+  simp [w, FreeGroup.lift_apply_of]
   apply Units.ext
-  simp only [gen, Units.val_pow_eq_pow_val, Units.val_mul, Units.val_one, Matrix.cons_val_zero,
-    Matrix.cons_val_one, P, S]
+  simp [gen, Units.val_pow_eq_pow_val, Units.val_mul, Units.val_one, P, S]
   decide
 
 lemma w_not : w ∉ Subgroup.normalClosure {(FreeGroup.of 0 : FreeGroup (Fin 2)) ^ 3} := by

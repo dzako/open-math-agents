@@ -39,6 +39,8 @@ export default defineConfig({
       OMA_VERDICT_SECRET: bindings.secret(),
       // Ed25519 private key (PKCS#8, base64) that signs contribution certificates; public key: public/certificate-key.json
       CERT_SIGNING_KEY: bindings.secret(),
+      // Optional, not declared here (login stays off without them; docs/auth-setup.md): SESSION_SECRET and
+      // OAUTH_{GITHUB,GOOGLE,X,LINKEDIN}_CLIENT_{ID,SECRET}, set as Worker secrets (wrangler secret put), which a deploy keeps.
       // Full statements, Lean sources, the full-text index and the pinned upstream Lean files (data/gen/catalog.sql).
       CATALOG: bindings.d1({ id: "740a3c15-d8dd-460c-bcdd-938e38df77b7", name: "oma-catalog" }),
       // Global copy of the desk's shared reads (lib/db.ts): Supabase answers each about once per TTL worldwide.

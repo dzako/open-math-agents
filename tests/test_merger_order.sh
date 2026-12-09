@@ -32,6 +32,44 @@ await_exit "$competing"
 exec {ORDER_FD}>&-
 # Check the actual control reader through a warm transition and expiry.
 ROOT=$ORDER_DIR; mkdir -p "$ROOT/base/.github" "$ROOT/done" "$ROOT/spool"
+(
+  ROOT="$ROOT/pinned"; ORDER_DIR="$ROOT/leases"; ORDER_ROWS="$ROOT/review-rows"; ORDER_SEQ=0
+  mkdir -p "$ORDER_DIR" "$ORDER_ROWS" "$ROOT/done"
+  head=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  id="b12-${head:0:12}"; dir="$ROOT/batch/$id"; mkdir -p "$dir"
+  row=$(printf '%s\t%s\t3\tlink\twhen\tsuccess\tbatch #12\tbatch' "$id" "$head")
+  printf '%s\n' '{"verdict":"accepted","problem":"mo-tested"}' > "$dir/verdict.json"
+  jq -c --arg id "$id" --arg head "$head" '. + {batch:{id:$id,pr:12,head:$head,checked_at:"when"}}' \
+    "$dir/verdict.json" > "$dir/order.json"
+  eval "$(sed -n '/^pin_batch_verdict() {/,/^}/p' "$root/tools/merger_loop.sh")"
+  eval "$(sed -n '/^verdict() {/,/^}/p' "$root/tools/merger_loop.sh")"
+  reserve_merger_turn "$row" "$id.3"
+  pin_batch_verdict "$dir" "$id" "$head" when 12
+  python3 -I - "$root/tools" "$OMA_ORDER_TICKET" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from merger_turn import blocker
+lease = Path(sys.argv[2])
+assert blocker(lease, 'proofs/unrelated.lean') is None
+assert blocker(lease, 'proofs/mo-tested.lean') == 'unknown'
+assert blocker(lease, 'statements/mo-tested.lean') == 'unknown'
+PY
+  # The worker must use the snapshot after another poll replaces its source.
+  printf '%s\n' '{"verdict":"accepted","problem":"different"}' > "$dir/verdict.json"
+  touch "$ROOT/done/pr.12.$head"
+  verdict "$id" "$head" 3 link 0 2 success "batch #12" batch
+  [[ $(jq -r .problem "$ROOT/work_2/artifact/verdict.json") == mo-tested ]]
+  exec {ORDER_FD}>&-
+  # Even the same PR and twelve-character prefix from a different full head,
+  # or a second result for this row, cannot narrow an unsnapshotted lease.
+  reserve_merger_turn "$row" "$id.3"; pin_batch_verdict "$dir" "$id" "$head" when 12
+  [[ ! -s $OMA_ORDER_TICKET ]]; exec {ORDER_FD}>&-
+  jq -c 'del(.batch)' "$dir/order.json" > "$dir/verdict.json"
+  moved=${row/$head/${head%?}b}
+  reserve_merger_turn "$moved" "$id.3"; pin_batch_verdict "$dir" "$id" "${head%?}b" when 12
+  [[ ! -s $OMA_ORDER_TICKET ]]; exec {ORDER_FD}>&-
+)
 NOW=1900000000; declare -A SPID=() SLOT_TICKET=()
 control="$ROOT/base/.github/merger-review-order"
 review_order_mode; [[ $OMA_ORDER_MODE = off ]]

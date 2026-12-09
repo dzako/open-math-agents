@@ -9,9 +9,7 @@ open OMA.S_oeis_a114278
 def ev (n : ℕ) : Fin (n + 1) → ℚ := fun j => if j.val = 0 then 1 else 0
 
 theorem entry_zero (i : ℕ) : entry i 0 = 1 := by
-  unfold entry
-  rw [Finset.sum_range_one]
-  simp
+  simp [entry]
 
 theorem entry_lt (i k : ℕ) (h : i < k) : entry i k = 0 := by
   unfold entry
@@ -32,24 +30,20 @@ theorem entry_self (i : ℕ) : entry i i = 1 := by
 
 theorem corner_apply {n : ℕ} (i j : Fin (n + 1)) : corner n i j = (entry i.val j.val : ℚ) := rfl
 
-theorem ev_zero (n : ℕ) (h : 0 < n + 1) : ev n ⟨0, h⟩ = 1 := by
-  show (if (0 : ℕ) = 0 then (1 : ℚ) else 0) = 1
-  exact if_pos rfl
-
-theorem ev_ne (n : ℕ) (j : Fin (n + 1)) (hj : j.val ≠ 0) : ev n j = 0 := by
-  show (if j.val = 0 then (1 : ℚ) else 0) = 0
-  exact if_neg hj
+theorem ev_eq (n : ℕ) (j : Fin (n + 1)) : ev n j = if j.val = 0 then (1 : ℚ) else 0 := by
+  unfold ev
+  split <;> rfl
 
 theorem mulVec_ev (n : ℕ) : corner n *ᵥ ev n = fun _ => 1 := by
   funext i
   simp only [Matrix.mulVec, dotProduct]
   rw [Finset.sum_eq_single ⟨0, by omega⟩]
-  · rw [corner_apply, ev_zero, mul_one]
+  · rw [corner_apply, ev_eq, if_pos rfl, mul_one]
     show ((entry i.val 0 : ℕ) : ℚ) = 1
     rw [entry_zero, Nat.cast_one]
   · intro j _ hj
     have hj' : j.val ≠ 0 := fun h => hj (Fin.ext h)
-    rw [ev_ne n j hj', mul_zero]
+    rw [ev_eq, if_neg hj', mul_zero]
   · intro h
     exact absurd (Finset.mem_univ _) h
 
@@ -80,4 +74,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a114278.main := by
   rcases n with _ | m
   · show (if (0 : ℕ) = 0 then (1 : ℚ) else 0) = 0 ^ 0
     rw [if_pos rfl, pow_zero]
-  · rw [BC4I.ev_ne (m + 1) (Fin.last (m + 1)) (by rw [Fin.val_last]; omega), pow_succ, mul_zero]
+  · rw [BC4I.ev_eq, if_neg (by rw [Fin.val_last]; omega), pow_succ, mul_zero]

@@ -4,9 +4,8 @@ import OMAReductions.R_Erdos396_erdos_396_R2_H2_R1_H2_R1_H2_R3_H2_R1
 -- Credit: @brandgoett2001
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R1_H2_R1_H2_R3_H2_R1.H3 := by
-  unfold OMA.R_Erdos396_erdos_396_R2_H2_R1_H2_R1_H2_R3_H2_R1.H3
   intro n p j hp
-  have hq : 0 < p ^ j := pow_pos hp j
+  have hq := pow_pos hp j
   generalize p ^ j = q at hq ⊢
   have hd : 2 * n = 2 * (n % q) + q * (2 * (n / q)) := by
     linarith [Nat.mod_add_div n q]
@@ -24,3 +23,4 @@ theorem OMA.solution : OMA.R_Erdos396_erdos_396_R2_H2_R1_H2_R1_H2_R3_H2_R1.H3 :=
     have h1 : 1 ≤ 2 * (n % q) / q := by omega
     have := (Nat.le_div_iff_mul_le hq).mp h1
     omega
+

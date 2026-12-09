@@ -84,12 +84,18 @@ can_admit_review_slot() {
 # An idle slot can keep its own directory entry for the source's immutable
 # Git pack data. Repacking or removing either repo cannot remove the other's
 # link. All indexes, refs, config, working files and new objects stay private.
+review_pack_slot_limit() {
+  local mode limit expiry option extra control="$1/.github/merger-pack-slots"
+  [[ -r $control ]] && read -r mode limit expiry option extra < "$control" || return 1
+  [[ $mode == use && -z $extra && ( -z $option || $option == budget ) &&
+      ( ${2:-} != budget || $option == budget ) && $limit =~ ^[1-9][0-9]?$ &&
+      $expiry =~ ^[1-9][0-9]{9}$ ]] && (( ${EPOCHSECONDS:-$(date +%s)} < expiry )) || return 1
+  printf '%s\n' "$limit"
+}
+
 seed_review_packs() {
-  local slot=$1 source=$2 dest=$3 mode limit expiry rest pack name
-  local control="$source/.github/merger-pack-slots"
-  [[ -r $control ]] && read -r mode limit expiry rest < "$control" || return 0
-  [[ $mode == use && -z $rest && $limit =~ ^[1-9][0-9]?$ &&
-      $expiry =~ ^[1-9][0-9]{9}$ ]] && (( slot <= limit && ${EPOCHSECONDS:-$(date +%s)} < expiry )) || return 0
+  local slot=$1 source=$2 dest=$3 limit pack name
+  limit=$(review_pack_slot_limit "$source") && (( slot <= limit )) || return 0
   [[ -d $source/.git/objects/pack ]] || return 0
   mkdir -p "$dest/.git/objects/pack" || return 0
   for pack in "$source"/.git/objects/pack/pack-*.pack; do
@@ -286,7 +292,7 @@ ready_review_slot() {
 # this off: the whole tools/ tree decides again.
 REVIEW_TOOLS_EXEMPT="merger_priority.txt merger_batch_dispatch.sh requeue.tsv batch_census.sh batch_check.sh
   batch_check_yml.py batch_pr.sh batch_routes.py batch_handover.py physics_check.py physics_claim.py physics_evidence_check.py
-  physics_record.py physics_requirements.txt physics_review_vote.py physics_run.sh proposal_check.py proposal_vote.py
+  physics_record.py physics_requirements.txt physics_run.sh proposal_check.py proposal_vote.py
   review_vote.py writeup_check.py ledger_backfill.mjs fleet.sh audit_solved.txt"
 review_tools_rev() {  # $1 a checkout of main: a digest of tools/ without the exempt files
   local repo=$1 list
@@ -318,6 +324,19 @@ resync_occupancy() {  # $1 the dispatcher's file, $2 now: its count while fresh 
   printf '%s\n' "$n"
 }
 
+# Prove that the normal checkout builder can link these packs on this volume.
+# Count allocated blocks rounded down. An unavailable link grants no extra space.
+review_linkable_pack_mib() (
+  local base=$1 probe
+  probe=$(mktemp -d "${base%/*}/.merger-pack-budget.XXXXXXXX") || return 1
+  trap 'rm -rf -- "$probe"' EXIT
+  seed_review_packs 1 "$base" "$probe"
+  [[ -d $probe/.git/objects/pack ]] || return 1
+  set -o pipefail
+  find "$probe/.git/objects/pack" -maxdepth 1 -type f -name 'pack-*.pack' -links +1 -exec stat -c '%b' {} + |
+    awk '{blocks += $1} END { print int(blocks / 2048) }'
+)
+
 # How many review slots the disk holds when slots up to the merger-sparse-slots limit get sparse copies (no proofs/;
 # 30 Nov: a fresh runner with 51 GB free was held to 35 slots by the full-copy estimate, though a sparse slot takes
 # about 1 GB, not 1.4). Each sparse slot is counted at its measured size plus 25% (fetched objects accumulate in a
@@ -333,17 +352,40 @@ review_slot_budget() {  # $1 base checkout, $2 MB free now, $3 MB of a full copy
   sparse=$(du -sm --exclude="$base/proofs" "$base" 2>/dev/null | cut -f1) && [[ $sparse =~ ^[1-9][0-9]*$ ]] || return 1
   (( sparse < full )) || return 1
   sparse=$(( (sparse + 20) * 5 / 4 ))
+  local -a packdirs=()
+  [[ ! -d $base/.git/objects/pack ]] || packdirs+=("$base/.git/objects/pack")
   for s in "${base%/*}"/base_*; do
     [[ -d $s ]] || continue
     cost=$(du -sm "$s" 2>/dev/null | cut -f1) && [[ $cost =~ ^[0-9]+$ ]] || return 1
     used=$(( used + cost ))
+    [[ ! -d $s/.git/objects/pack ]] || packdirs+=("$s/.git/objects/pack")
   done
+  if (( ${#packdirs[@]} > 1 )); then
+    # Per-checkout du counts a shared inode in every slot. Credit it at most
+    # once, including across slots that still hold an older pack generation.
+    local duplicate_mib
+    duplicate_mib=$(set -o pipefail; find "${packdirs[@]}" -maxdepth 1 -type f -name 'pack-*.pack' -links +1 -exec stat -c '%d %i %b' {} + |
+      awk 'seen[$1 ":" $2]++ {blocks += $3} END {print int((blocks + 2047) / 2048)}') || return 1
+    used=$(( used - duplicate_mib ))
+  fi
   avail=$(( free + used - 3072 - 3 * full ))
   while (( n < ${MAX_TRIAL_SLOTS:-48} )); do
     cost=$full; (( n + 1 <= limit )) && cost=$sparse
     (( avail >= cost )) || break
     avail=$(( avail - cost )); n=$(( n + 1 ))
   done
+  local linked_limit linked_mib linked_cost linked_slots
+  if linked_limit=$(review_pack_slot_limit "$base" budget) && linked_mib=$(review_linkable_pack_mib "$base") &&
+      [[ $linked_mib =~ ^[1-9][0-9]*$ ]] && (( linked_mib < sparse )); then
+    # Price the extra slots out of currently free disk only. Keep the full
+    # sparse growth allowance, three full refreshes and one retired generation.
+    linked_cost=$(( sparse - linked_mib ))
+    linked_slots=$(( (free - 3072 - 3 * full - linked_mib) / linked_cost ))
+    (( linked_slots <= linked_limit )) || linked_slots=$linked_limit
+    (( linked_slots <= limit )) || linked_slots=$limit
+    (( linked_slots <= ${MAX_TRIAL_SLOTS:-48} )) || linked_slots=${MAX_TRIAL_SLOTS:-48}
+    (( linked_slots <= n )) || n=$linked_slots
+  fi
   (( n >= 1 )) || return 1
   printf '%s\n' "$n"
 }

@@ -6,6 +6,7 @@ import overridesRaw from "@/data/status_overrides.json";
 import variantStatesRaw from "@/data/gen/variant_states.json";
 import { outcomeOf } from "@/lib/outcome";
 import { catalogSearch, problemDetail, problemDetails, excerpts } from "@/lib/d1";
+import { levels } from "@/lib/levelcore";
 
 /** open/known/warmup: has a Lean statement, provable now. unformalized: open, but nobody has stated it in Lean yet. */
 export type Kind = "open" | "known" | "warmup" | "unformalized";
@@ -22,7 +23,10 @@ export type Problem = {
   kind: Kind;
   fields: string[];
   tags: string[];
+  /** The heuristic estimate (1-100) that sets the points (lib/points.ts). Mostly set per source: see lib/levelcore.ts. */
   difficulty: number;
+  /** The difficulty spread over 1-100 by rank (lib/levelcore.ts): harder than about this % of the catalogue. Display and the hardest-solved board only. */
+  level: number;
   /** How well known the problem is, 0-100: the default order, most famous first. */
   fame: number;
   prize: string | null;
@@ -75,8 +79,12 @@ const ALL: Problem[] = cards.rows.map(([id, title, si, ki, fields, , difficulty,
   if (!f) { f = fields; FIELD_LISTS.set(key, f); }
   // "$10000" → "$10,000" (prizeOf strips the commas again to read the amount)
   const pz = prize ? prize.replace(/\d{4,}/g, (d: string) => Number(d).toLocaleString("en-US")) : prize;
-  return { id, title, source: cards.sources[si], kind: cards.kinds[ki], fields: f, tags: NO_TAGS, difficulty, fame, prize: pz, forumPosts, erdos, decl, shard };
+  return { id, title, source: cards.sources[si], kind: cards.kinds[ki], fields: f, tags: NO_TAGS, difficulty, level: 0, fame, prize: pz, forumPosts, erdos, decl, shard };
 });
+{
+  const lv = levels(ALL);
+  for (let i = 0; i < ALL.length; i++) ALL[i].level = lv[i];
+}
 export const MO_BUCKETS = cards.meta.moBuckets;
 // The parsed rows are not needed any more: let them be garbage-collected (only ALL is used from here on).
 (cards as { rows: CardRow[] | null }).rows = null;
@@ -122,12 +130,42 @@ export function tally(ps: Problem[], solved: Set<string>): Tally {
 }
 const BY_ID = new Map(PROBLEMS.map((p) => [p.id, p]));
 
+/** Solved here, as counted by tally (and the hero totals): a proof accepted by Lean, unless its formal statement was found mis-stated. */
+export const isSolvedHere = (solved: Set<string>, p: Problem) => solved.has(p.id) && outcomeOf(p.kind, p.id) !== "misstated";
+
+export type SourceStat = { source: string; total: number; solved: number; open: number; openSolved: number };
+/** Per data source: problems in the catalogue, how many are solved here, and of the open ones how many were solved with a
+ * reviewed statement (outcome "open": a new result). Sorted by catalogue size. */
+export function sourceStats(solved: Set<string>): SourceStat[] {
+  const by = new Map<string, SourceStat>();
+  for (const p of PROBLEMS) {
+    const s = by.get(p.source) ?? { source: p.source, total: 0, solved: 0, open: 0, openSolved: 0 };
+    s.total++;
+    if (isSolvedHere(solved, p)) s.solved++;
+    if (p.kind === "open" || p.kind === "unformalized") {
+      s.open++;
+      if (solved.has(p.id) && outcomeOf(p.kind, p.id) === "open") s.openSolved++;
+    }
+    by.set(p.source, s);
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total || a.source.localeCompare(b.source));
+}
+
 export const KIND_LABEL: Record<Kind, string> = {
   open: "Open problem: find a proof",
   known: "Known result: formalize the existing proof",
   warmup: "Warm-up exercise",
   unformalized: "Open, needs a Lean statement first",
 };
+
+/**
+ * The label shown for a problem. A problem listed as a known result only because a solution has been announced
+ * (data/status_overrides.json "claimed": not verified, often disputed) is not presented as settled.
+ */
+export function kindLabel(p: Pick<Problem, "kind" | "claim">): string {
+  if (p.kind === "known" && p.claim && !p.claim.silent) return "Announced solution, not independently verified";
+  return KIND_LABEL[p.kind];
+}
 
 /** What the person (or agent) is asked to do, in one sentence, by kind. Shown at the top of every problem page. */
 export const TASK: Record<Kind | "step", { title: string; text: string }> = {
@@ -230,6 +268,8 @@ export type Query = {
   live?: Map<string, number>;
   solved?: Set<string>;
   hideSolved?: boolean;
+  /** "only": problems with a proof accepted here (not counting a proof of a mis-stated version); "hide": the others. */
+  solvedFilter?: "only" | "hide";
 };
 
 /** Clay Millennium Prize problems in the catalogue: $1,000,000 each from the Clay Mathematics Institute, under its rules. */
@@ -303,10 +343,14 @@ export async function search(query: Query) {
   if (query.source && query.source !== "all") list = list.filter((p) => p.source === query.source);
   if (query.field && query.field !== "all") list = list.filter((p) => p.fields.includes(query.field!));
   if (query.hideSolved && query.solved) list = list.filter((p) => !query.solved!.has(p.id));
+  if (query.solvedFilter && query.solved) {
+    const want = query.solvedFilter === "only";
+    list = list.filter((p) => isSolvedHere(query.solved!, p) === want);
+  }
   const sort = query.sort ?? (q ? "relevance" : "famous");
   if (sort === "famous") list.sort((a, b) => b.fame - a.fame || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
-  if (sort === "hardest") list.sort((a, b) => b.difficulty - a.difficulty || a.id.localeCompare(b.id));
-  if (sort === "easiest") list.sort((a, b) => a.difficulty - b.difficulty || a.id.localeCompare(b.id));
+  if (sort === "hardest") list.sort((a, b) => b.level - a.level || b.difficulty - a.difficulty || a.id.localeCompare(b.id));
+  if (sort === "easiest") list.sort((a, b) => a.level - b.level || a.difficulty - b.difficulty || a.id.localeCompare(b.id));
   if (sort === "prize") list.sort((a, b) => prizeValue(b) - prizeValue(a) || b.difficulty - a.difficulty);
   if (sort === "active" && query.live) {
     const live = query.live;
@@ -331,6 +375,7 @@ export function toCard(p: Problem, excerpt = "") {
     kind: p.kind,
     fields: p.fields,
     difficulty: p.difficulty,
+    level: p.level,
     prize: p.prize,
     excerpt,
   };

@@ -18,6 +18,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_256994.main := by
   have cf : Continuous f := continuous_fst.comp (hc z)
   have f0 : f 0 = 0 := by simp [f,h0,z]
   have f1 : f 1 = (j:ℝ)*(2*Real.pi) := by simp [f,hz,deck,z]
+  have pos := Real.pi_pos
   by_cases hj : j = 0
   · let w : P := (0,0)
     have hw : φ 1 w = deck k w := by simp [h1,w,standard,deck]
@@ -26,15 +27,13 @@ theorem OMA.solution : type_of% @OMA.S_mo_256994.main := by
     have hs (t : ℝ) : Real.sin (φ t w).1 = 0 := by
       have h := congrArg Prod.snd (ho t); simp [deck,standard] at h; aesop
     have hk : k = -1 := by dsimp [j] at hj; omega
-    have H' := intermediate_value_Icc' (a := (0:ℝ)) (b := 1) (by norm_num) (continuous_fst.comp (hc w)).continuousOn
-    obtain ⟨t,ht,ht'⟩ := H' (show -Real.pi/2 ∈ Set.Icc ((φ 1 w).1) ((φ 0 w).1) by simp [hw,h0,w,deck,hk]; constructor <;> linarith [Real.pi_pos])
+    obtain ⟨t,-,ht'⟩ := intermediate_value_Icc' (a := (0:ℝ)) (b := 1) zero_le_one (continuous_fst.comp (hc w)).continuousOn (show -Real.pi/2 ∈ Set.Icc ((φ 1 w).1) ((φ 0 w).1) by simp [hw,h0,w,deck,hk]; constructor <;> linarith)
     change (φ t w).1 = _ at ht'
-    specialize hs t; rw [ht'] at hs; simp [neg_div] at hs
-  · have pos := Real.pi_pos
-    rcases lt_or_gt_of_ne hj with hn|hp
-    · have hle : (j:ℝ) ≤ -1 := by exact_mod_cast (show j ≤ -1 by omega)
-      obtain ⟨t,ht,ht'⟩ := intermediate_value_Icc' (a := (0:ℝ)) (b := 1) (by norm_num) cf.continuousOn (show -Real.pi/2 ∈ Set.Icc (f 1) (f 0) by rw [f0,f1]; constructor <;> nlinarith)
-      specialize hsin t; change Real.sin (f t) = 0 at hsin; rw [ht'] at hsin; simp [neg_div] at hsin
-    · have hle : (1:ℝ) ≤ j := by exact_mod_cast (show 1 ≤ j by omega)
-      obtain ⟨t,ht,ht'⟩ := intermediate_value_Icc (a := (0:ℝ)) (b := 1) (by norm_num) cf.continuousOn (show Real.pi/2 ∈ Set.Icc (f 0) (f 1) by rw [f0,f1]; constructor <;> nlinarith)
-      specialize hsin t; change Real.sin (f t) = 0 at hsin; rw [ht'] at hsin; simp at hsin
+    simpa [ht', neg_div] using hs t
+  · rcases lt_or_gt_of_ne hj with _|_
+    · have : (j:ℝ) ≤ -1 := mod_cast (by omega : j ≤ -1)
+      obtain ⟨t,-,ht'⟩ := intermediate_value_Icc' (a := (0:ℝ)) (b := 1) zero_le_one cf.continuousOn (show -Real.pi/2 ∈ Set.Icc (f 1) (f 0) by rw [f0,f1]; constructor <;> nlinarith)
+      specialize hsin t; change Real.sin (f t) = 0 at hsin; simp [ht', neg_div] at hsin
+    · have : (1:ℝ) ≤ j := mod_cast (by omega : 1 ≤ j)
+      obtain ⟨t,-,ht'⟩ := intermediate_value_Icc (a := (0:ℝ)) (b := 1) zero_le_one cf.continuousOn (show Real.pi/2 ∈ Set.Icc (f 0) (f 1) by rw [f0,f1]; constructor <;> nlinarith)
+      specialize hsin t; change Real.sin (f t) = 0 at hsin; simp [ht'] at hsin

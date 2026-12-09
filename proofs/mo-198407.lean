@@ -47,14 +47,13 @@ theorem OMA.solution : type_of% @OMA.S_mo_198407.main := by
           · have hc := hC i j
             norm_num [Matrix.sub_apply, Matrix.one_apply, hij, h] at hc
       refine ⟨t,he,?_⟩
-      rw [he, complement, diag_rank, diag_rank, Finset.card_compl, Fintype.card_fin] at hr
-      have ht : t.card ≤ n := by simpa using t.card_le_univ
+      simp [he, complement, diag_rank, Finset.card_compl] at hr
       omega
     · rintro ⟨t,rfl,ht⟩
       refine ⟨diag_binary t, ?_, ?_⟩
       · rw [complement]
         exact diag_binary _
-      · rw [complement, diag_rank, diag_rank, Finset.card_compl, Fintype.card_fin]
+      · simp [complement, diag_rank, Finset.card_compl]
         omega
   refine ⟨hId, ?_⟩
   rintro n ⟨k,hk⟩ ⟨Q,hQ⟩

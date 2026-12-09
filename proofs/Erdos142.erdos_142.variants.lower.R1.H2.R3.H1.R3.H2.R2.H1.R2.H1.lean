@@ -51,22 +51,6 @@ lemma apFree_iff {A : Set ℕ} {k : ℕ} (hk : 1 < k) :
       exact hk'.ne (by simpa using hcard)
     exact (hno ⟨a, d, hd, fun i hi => hsub (hmem i hi)⟩).elim
 
-lemma exists_maximizer {k : ℕ} (hk : 1 < k) (N : ℕ) :
-    ∃ S : Finset ℕ, S ⊆ Finset.Icc 1 N ∧ (S : Set ℕ).IsAPOfLengthFree k ∧
-      r k N = S.card := by
-  let C : Set ℕ := {m | ∃ S : Finset ℕ, ∃ _ : S ⊆ Finset.Icc 1 N,
-    ∃ _ : (S : Set ℕ).IsAPOfLengthFree k, S.card = m}
-  have hz : 0 ∈ C := by
-    refine ⟨∅, Finset.empty_subset _, (apFree_iff hk).mpr ?_, rfl⟩
-    rintro ⟨a, d, -, h⟩
-    simpa using h 0 (by omega)
-  have hb : BddAbove C := by
-    refine ⟨N, ?_⟩
-    rintro _ ⟨S, hS, -, rfl⟩
-    simpa using Finset.card_le_card hS
-  obtain ⟨S, hS, hf, he⟩ := Nat.sSup_mem ⟨0, hz⟩ hb
-  exact ⟨S, hS, hf, he.symm⟩
-
 lemma card_le_r {k N : ℕ} {S : Finset ℕ} (hS : S ⊆ Finset.Icc 1 N)
     (hf : (S : Set ℕ).IsAPOfLengthFree k) : S.card ≤ r k N := by
   unfold r Set.IsAPOfLengthFree.maxCard
@@ -74,55 +58,6 @@ lemma card_le_r {k N : ℕ} {S : Finset ℕ} (hS : S ⊆ Finset.Icc 1 N)
   refine ⟨N, ?_⟩
   rintro _ ⟨U, hU, -, rfl⟩
   simpa using Finset.card_le_card hU
-
-theorem h1_zmod : ∀ k p : ℕ, 2 ≤ k → 0 < p → ∀ E : Finset (ZMod p),
-    (¬ ∃ a d : ZMod p, d ≠ 0 ∧ ∀ i : ℕ, i < k → a + (i : ZMod p) * d ∈ E) →
-    E.card ≤ Erdos142.r k p := by
-  intro k p hk hp E hfree
-  have : NeZero p := ⟨by omega⟩
-  classical
-  obtain ⟨S, hSdef⟩ : ∃ S : Finset ℕ, S = E.image (fun x : ZMod p => x.val + 1) := ⟨_, rfl⟩
-  have hcard : S.card = E.card := by
-    rw [hSdef]
-    apply Finset.card_image_of_injective
-    intro x y hxy
-    have hxy' : x.val + 1 = y.val + 1 := hxy
-    exact ZMod.val_injective p (by omega)
-  have hmem : ∀ n, n ∈ S ↔ ∃ x ∈ E, x.val + 1 = n := by
-    intro n
-    rw [hSdef, Finset.mem_image]
-  have hsub : S ⊆ Finset.Icc 1 p := by
-    intro n hn
-    obtain ⟨x, _, rfl⟩ := (hmem n).mp hn
-    have hx := ZMod.val_lt x
-    exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
-  have hSfree : (S : Set ℕ).IsAPOfLengthFree k := by
-    rw [apFree_iff (by omega)]
-    rintro ⟨a, d, hd, hterms⟩
-    have h0 := hterms 0 (by omega)
-    have h1 := hterms 1 (by omega)
-    simp only [zero_mul, add_zero, one_mul] at h0 h1
-    have h0' := Finset.mem_Icc.mp (hsub (Finset.mem_coe.mp h0))
-    have h1' := Finset.mem_Icc.mp (hsub (Finset.mem_coe.mp h1))
-    apply hfree
-    refine ⟨((a - 1 : ℕ) : ZMod p), (d : ZMod p), ?_, ?_⟩
-    · intro hd0
-      have hdvd : p ∣ d := (ZMod.natCast_eq_zero_iff d p).mp hd0
-      have hle := Nat.le_of_dvd hd hdvd
-      omega
-    · intro i hi
-      obtain ⟨x, hxE, hx⟩ := (hmem _).mp (Finset.mem_coe.mp (hterms i hi))
-      have hval : x.val = a - 1 + i * d := by omega
-      have hxeq : x = ((a - 1 + i * d : ℕ) : ZMod p) := by
-        rw [← hval, ZMod.natCast_zmod_val]
-      have he : ((a - 1 : ℕ) : ZMod p) + (i : ZMod p) * (d : ZMod p) = x := by
-        rw [hxeq]
-        push_cast
-        ring
-      rw [he]
-      exact hxE
-  rw [← hcard]
-  exact card_le_r hsub hSfree
 
 theorem roth_le_r (N : ℕ) : rothNumberNat N ≤ r 3 N := by
   classical

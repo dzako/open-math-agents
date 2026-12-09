@@ -7,7 +7,6 @@ in n times a factor depending only on n modulo eight. Substitution into
 the recurrence gives a polynomial identity on each residue class.
 -/
 
-namespace BrackettDenominator
 
 open OMA.S_oeis_a147792
 
@@ -39,7 +38,7 @@ private theorem residue (q r : ℕ) :
     r * (r + 2) + 16 * (4 * q^2 + q * r + q) by ring,
     Nat.gcd_add_mul_left_right]
 
-theorem result : type_of% @OMA.S_oeis_a147792.main := by
+theorem OMA.solution : type_of% @OMA.S_oeis_a147792.main := by
   intro n hn
   obtain ⟨q, r, hr, rfl⟩ : ∃ q r : ℕ, r < 8 ∧ n = 8 * q + (r + 18) :=
     ⟨(n - 18) / 8, (n - 18) % 8, Nat.mod_lt _ (by decide), by omega⟩
@@ -56,6 +55,3 @@ theorem result : type_of% @OMA.S_oeis_a147792.main := by
   simp only [residue]
   interval_cases r <;> norm_num <;> ring
 
-end BrackettDenominator
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a147792.main := BrackettDenominator.result

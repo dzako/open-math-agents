@@ -12,7 +12,8 @@ export * from "vinext/server/fetch-handler";
 type ExecutionContext = { waitUntil(p: Promise<unknown>): void; passThroughOnException?(): void };
 type Handler = { fetch(req: Request, env: unknown, ctx: ExecutionContext): Promise<Response> };
 const inner = handler as unknown as Handler;
-const SKIP = /^\/(api|c|_next|__|cdn-cgi)(\/|$)/;
+// /login and /account are per visitor (session cookie: app/login, app/account): never stored.
+const SKIP = /^\/(api|c|_next|__|cdn-cgi|login|account)(\/|$)/;
 const ORIGIN = "https://lefttosolve.com";
 // Fingerprint of the client build: every script and stylesheet a page links to (hashed file names). It is part of the
 // cache key, because a deploy that changes those files removes the old ones (404): a page stored before it would load
@@ -55,7 +56,17 @@ function eligible(req: Request, url: URL): boolean {
   return true;
 }
 
-function secure(res: Response): Response {
+// Machine-readable answers that are not pages for search results: the JSON API and the plain-text briefs for agents
+// (/join.txt, /p/<id>/agent.txt: one per problem, a copy of its page). Kept out of the index with X-Robots-Tag, not
+// with a robots.txt Disallow: agent fetchers that honour robots.txt still read them, and so does Google's renderer.
+const NOINDEX = /^\/(api\/|join\.txt$|(physics\/)?p\/[^/]+\/agent\.txt$)/;
+
+function secure(res: Response, path: string): Response {
+  if (NOINDEX.test(path) && !res.headers.has("x-robots-tag")) {
+    const r = new Response(res.body, res);
+    r.headers.set("x-robots-tag", "noindex");
+    res = r;
+  }
   const type = res.headers.get("content-type") ?? "";
   // JSON without a charset is shown as Latin-1 by some browsers (Safari: "NP â‰  coNP"): say UTF-8.
   if (type === "application/json") {
@@ -92,6 +103,12 @@ export default {
   async fetch(req: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
     if (req.method === "GET" || req.method === "HEAD") {
       const url = new URL(req.url);
+      // One host for search engines: without this (and without a redirect rule on the zone), www.lefttosolve.com serves
+      // every page a second time. GET and HEAD only, so a client that POSTs to the www address (submissions, the desk)
+      // is not turned into a GET by the redirect.
+      if (url.hostname === "www.lefttosolve.com") {
+        return new Response(null, { status: 301, headers: { Location: `${ORIGIN}${url.pathname}${url.search}`, "Cache-Control": "public, max-age=86400" } });
+      }
       const to = untrailed(url);
       if (to) return new Response(null, { status: 308, headers: { Location: `${to}${url.search}`, "Cache-Control": "public, max-age=3600" } });
     }
@@ -110,7 +127,7 @@ export default {
       ctx.waitUntil(Promise.resolve(res.body?.cancel()).catch(() => undefined));
       return unavailable(req);
     }
-    return secure(res);
+    return secure(res, new URL(req.url).pathname);
   },
 };
 

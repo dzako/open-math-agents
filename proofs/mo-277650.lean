@@ -40,6 +40,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_277650.main := by
   have hxy : 0 < (x + y).re := by simpa using add_pos hx hy
   rw [← OMA.P277650.beta_eq x y hx hy, ← OMA.P277650.beta_eq (x + y) z hxy hz]
   have g1 : Complex.Gamma (x + y) ≠ 0 := Complex.Gamma_ne_zero_of_re_pos hxy
-  have g2 : Complex.Gamma (x + y + z) ≠ 0 :=
-    Complex.Gamma_ne_zero_of_re_pos (by simpa using add_pos hxy hz)
   field_simp

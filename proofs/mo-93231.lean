@@ -9,9 +9,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_93231.main := by
     constructor
     · simp
     · unfold Feasible
-      simp only [List.all_eq_true, Finset.mem_toList, Finset.mem_univ, true_implies,
-        Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
-        decide_eq_true_eq, Prod.forall]
+      simp [List.all_eq_true, Finset.mem_toList, Bool.or_eq_true, Bool.not_eq_true', Prod.forall]
       constructor <;> rintro ⟨f, hf⟩ <;> refine ⟨f, ?_⟩
       · intro i j
         constructor <;> tauto

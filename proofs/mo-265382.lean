@@ -15,9 +15,9 @@ theorem OMA.solution : type_of% @OMA.S_mo_265382.main := by
     have hf : (minpoly ℚ α).map (algebraMap ℚ K) =
         (Polynomial.X - Polynomial.C α) * (Polynomial.X - Polynomial.C (-α)) *
         (Polynomial.X - Polynomial.C β) * (Polynomial.X - Polynomial.C (-β)) := by
-      rw [hp]; simp only [Polynomial.map_add, Polynomial.map_pow, Polynomial.map_X, Polynomial.map_mul, Polynomial.map_C]
+      rw [hp]; simp [Polynomial.map_X, Polynomial.map_C]
       change Polynomial.X ^ 4 + Polynomial.C (b : K) * Polynomial.X ^ 2 + Polynomial.C (c : K) = _
-      rw [hb', hc']; simp only [map_neg, map_add, map_mul, map_pow]; ring
+      rw [hb', hc']; simp; ring
     have : (minpoly ℚ α).IsSplittingField ℚ K := isSplittingField_iff_intermediateField.2
       ⟨hf ▸ (((Polynomial.Splits.X_sub_C _).mul (.X_sub_C _)).mul (.X_sub_C _)).mul (.X_sub_C _), by
         apply top_unique; rw [← hgen]; apply IntermediateField.adjoin.mono

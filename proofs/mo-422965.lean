@@ -23,7 +23,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_422965.main := by
   rw [Unitary.conjStarAlgAut_apply, Matrix.star_eq_conjTranspose,
     Matrix.conjTranspose_eq_transpose_of_trivial, RCLike.ofReal_real_eq_id, Function.id_comp,
     ← hU] at hspec0
-  have hnn : ∀ i, 0 ≤ hB.isHermitian.eigenvalues i := fun i => hB.posSemidef.eigenvalues_nonneg i
+  have hnn : ∀ i, 0 ≤ hB.isHermitian.eigenvalues i := hB.posSemidef.eigenvalues_nonneg
   obtain ⟨μ, hμ⟩ : ∃ μ : Fin n → ℝ, μ = hB.isHermitian.eigenvalues := ⟨_, rfl⟩
   rw [← hμ] at hmin hmax hspec0 hnn ⊢
   obtain ⟨y, hy⟩ : ∃ y : Fin n → ℝ, y = U.transpose.mulVec z := ⟨_, rfl⟩
@@ -33,20 +33,20 @@ theorem OMA.solution : type_of% @OMA.S_mo_422965.main := by
         Matrix.one_mulVec]
     rw [← h2]
     simp only [dotProduct]
-    exact Finset.sum_congr rfl (fun i _ => by ring)
+    exact Finset.sum_congr rfl fun i _ => by ring
   have hzBz : z ⬝ᵥ B.mulVec z = ∑ i, μ i * y i ^ 2 := by
     rw [hspec0, ← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec, Matrix.dotProduct_mulVec,
       ← Matrix.mulVec_transpose, ← hy]
     simp only [dotProduct, Matrix.mulVec_diagonal]
-    exact Finset.sum_congr rfl (fun i _ => by ring)
+    exact Finset.sum_congr rfl fun i _ => by ring
   have hlow : μ imin * (z ⬝ᵥ z) ≤ z ⬝ᵥ B.mulVec z := by
     rw [hzz, hzBz, Finset.mul_sum]
-    exact Finset.sum_le_sum (fun i _ => mul_le_mul_of_nonneg_right (hmin i) (sq_nonneg _))
+    exact Finset.sum_le_sum fun i _ => by gcongr; exact hmin i
   have hup : z ⬝ᵥ B.mulVec z ≤ μ imax * (z ⬝ᵥ z) := by
     rw [hzz, hzBz, Finset.mul_sum]
-    exact Finset.sum_le_sum (fun i _ => mul_le_mul_of_nonneg_right (hmax i) (sq_nonneg _))
+    exact Finset.sum_le_sum fun i _ => by gcongr; exact hmax i
   constructor
   · rw [← Real.sqrt_mul (hnn imin)]
-    exact Real.sqrt_le_sqrt hlow
+    gcongr
   · rw [← Real.sqrt_mul (hnn imax)]
-    exact Real.sqrt_le_sqrt hup
+    gcongr

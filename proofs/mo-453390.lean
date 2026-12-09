@@ -12,32 +12,23 @@ theorem OMA.solution : type_of% @OMA.S_mo_453390.main := by
       change (n : M) + a = (n : M) + b ∨ ((n : M) + a ∈ N ∧ (n : M) + b ∈ N)
       change a = b ∨ (a ∈ N ∧ b ∈ N) at hab
       rcases hab with rfl | ⟨ha, hb⟩
-      · exact Or.inl rfl
-      · exact Or.inr ⟨N.add_mem n.property ha, N.add_mem n.property hb⟩)
-  have heq (x y : M) : (project x : Point N) = project y ↔ x = y ∨ (x ∈ N ∧ y ∈ N) := by
-    constructor
-    · intro h
-      exact Quotient.exact h
-    · intro h
-      apply Quotient.sound
-      exact h
+      · exact .inl rfl
+      · exact .inr ⟨N.add_mem n.property ha, N.add_mem n.property hb⟩)
+  have heq (x y : M) : (project x : Point N) = project y ↔ x = y ∨ (x ∈ N ∧ y ∈ N) := Quotient.eq
   have hz (x : M) : (project x : Point N) = project 0 ↔ x ∈ N := by
     rw [heq]
     exact ⟨fun h => h.elim (fun e => e.symm ▸ N.zero_mem) And.left,
-      fun h => Or.inr ⟨h, N.zero_mem⟩⟩
+      fun h => .inr ⟨h, N.zero_mem⟩⟩
   refine ⟨act, fun _ _ => rfl, ?_, ?_, ?_, hz, ?_, ?_, ?_, ?_⟩
   · intro q
     refine Quotient.inductionOn q (fun x => ?_)
-    change project ((0 : M) + x) = (project x : Point N)
-    rw [zero_add]
+    exact congrArg project (zero_add x)
   · intro n m q
     refine Quotient.inductionOn q (fun x => ?_)
     change project (((n : M) + (m : M)) + x) = (project ((n : M) + ((m : M) + x)) : Point N)
     rw [add_assoc]
   · intro n
-    apply (hz _).2
-    change (n : M) + 0 ∈ N
-    simpa using n.property
+    exact (hz _).2 (by simpa using n.property)
   · intro x y hx
     rw [heq]
     exact ⟨fun h => h.elim id (fun h' => (hx h'.1).elim), Or.inl⟩
@@ -54,8 +45,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_453390.main := by
     · intro h
       have hall (q : Point N) : q = project (0 : M) := by
         refine Quotient.inductionOn q (fun x => (hz x).2 ?_)
-        rw [h]
-        trivial
+        simp [h]
       exact ⟨fun a b => (hall a).trans (hall b).symm⟩
   · intro A g hg
     refine ⟨Quotient.lift g ?_, fun _ => rfl, ?_⟩

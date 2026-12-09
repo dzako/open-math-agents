@@ -33,9 +33,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_161157.main := by
           by_contra hne
           exact hempty ⟨y, hyB, hyS, by simpa using hne⟩
         subst y
-        intro z hz
-        rw [Set.mem_singleton_iff] at hz
-        exact hz ▸ ⟨hyB, hyS⟩)
+        rintro z rfl
+        exact ⟨hyB, hyS⟩)
     have hmem : x ∈ S \ {x} := heq.symm ▸ hx
     exact hmem.2 (Set.mem_singleton x)
   refine ⟨?_, ?_, ?_⟩
@@ -47,7 +46,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_161157.main := by
       refine ⟨M, fun B hB => hB.1, forward hit ?_⟩
       intro x hx
       obtain ⟨B, hB, heq⟩ := ht x hx
-      exact ⟨B, ⟨hB, by rw [heq]; exact ⟨x, Set.mem_singleton x⟩⟩, heq⟩
+      exact ⟨B, ⟨hB, by rw [heq]; exact ⟨x, rfl⟩⟩, heq⟩
     · rintro ⟨M, hML, hmin⟩ x hx
       obtain ⟨B, hB, heq⟩ := backward hmin x hx
       exact ⟨B, hML hB, heq⟩
@@ -58,6 +57,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_161157.main := by
     refine ⟨B, hB, Set.Subset.antisymm ?_ ?_⟩
     · intro y hy
       exact Set.mem_singleton_iff.mpr (hsub B hB hne hy ⟨hxB, hx⟩)
-    · intro y hy
-      rw [Set.mem_singleton_iff] at hy
-      exact hy ▸ ⟨hxB, hx⟩
+    · rintro y rfl
+      exact ⟨hxB, hx⟩

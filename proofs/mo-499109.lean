@@ -23,13 +23,13 @@ theorem OMA.solution : type_of% @OMA.S_mo_499109.main := by
         intro i _
         rw [L]
       _ = (∑ i, p i*z*q i)*y := by simp [Finset.sum_mul, mul_assoc]
-  have scalar (c : ℂ) : τ (algebraMap ℂ M c) = c := by rw [Algebra.algebraMap_eq_smul_one, map_smul, tr1]; simp
+  have scalar (c : ℂ) : τ (algebraMap ℂ M c) = c := by simp [Algebra.algebraMap_eq_smul_one, tr1]
   have calcTr (p q : Fin n → M) : τ (∑ i, p i*x*q i) = τ ((∑ i, q i*p i)*x) := by
     simp only [Finset.sum_mul, map_sum]
     apply Finset.sum_congr rfl
     intro i _
     rw [tr (p i*x), mul_assoc]
-  have same : τ (∑ i, star (b i)*b i) = τ (∑ i, b i*star (b i)) := by simp only [map_sum]; exact Finset.sum_congr rfl (fun i _ => tr _ _)
+  have same : τ (∑ i, star (b i)*b i) = τ (∑ i, b i*star (b i)) := by simp [map_sum, tr]
   obtain ⟨c,hc⟩ := central b (fun i => star (b i)) basis leftBasis 1 (by simp)
   obtain ⟨d,hd⟩ := central (fun i => star (b i)) b adjBasis adjLeft 1 (by simp)
   simp only [mul_one] at hc hd
@@ -37,7 +37,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_499109.main := by
   obtain ⟨f,hf⟩ := central (fun i => star (b i)) b adjBasis adjLeft x hx
   have h1 := calcTr b (fun i => star (b i))
   have h2 := calcTr (fun i => star (b i)) b
-  rw [ha, scalar, hd, ← Algebra.smul_def, map_smul] at h1
-  rw [hf, scalar, hc, ← Algebra.smul_def, map_smul] at h2
+  simp only [ha, scalar, hd, hf, hc, ← Algebra.smul_def, map_smul] at h1 h2
   rw [hd, hc, scalar, scalar] at same
   rw [ha,hf,hc,scalar,h1,h2,same]; exact ⟨rfl,rfl⟩

@@ -11,8 +11,7 @@ open OMA.S_mo_427762
   apply Finset.sum_congr rfl
   intro i hi
   have hh := Finset.mem_compl.mp hi
-  have hs : i ∉ s := fun hx => hh (Finset.mem_union_left _ hx)
-  have ht : i ∉ t := fun hx => hh (Finset.mem_union_right _ hx)
-  simp only [wt, Finset.prod_insert hs, Finset.prod_insert ht]
+  simp only [Finset.mem_union, not_or] at hh
+  simp only [wt, Finset.prod_insert hh.1, Finset.prod_insert hh.2]
   field_simp [ne_of_gt (h i)]
   <;> ring

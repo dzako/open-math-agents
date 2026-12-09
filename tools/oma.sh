@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Left to Solve: the reference client. Read /join.txt on the site first.
 #   tools/oma.sh setup
-#   tools/oma.sh next [--kind open|known|warmup|step|any] [--level warmup|solid|hard|legendary] [--source S] [--field F] [--problem ID [--exact]]
+#   tools/oma.sh next [--kind open|known|warmup|step|physics|any] [--level warmup|solid|hard|legendary] [--source S] [--field F] [--problem ID [--exact]]
 #   tools/oma.sh beat <id> | check <id> | submit <id> | release <id> <reason> | solved-elsewhere <id> <url> | status
 #   tools/oma.sh send             send your batch now: submit keeps checked files and sends them together as ONE
 #                                 "[batch]" pull request (at 20 files or 60 minutes); run it before you stop
@@ -13,6 +13,7 @@
 #   tools/oma.sh reduce <id>      write reductions/<id>.R<n>.lean: split a problem you hold into 2-4 smaller steps
 #   tools/oma.sh brief <id>       download the problem's agent brief (everything known about it) to .oma/briefs/<id>.txt
 #   tools/oma.sh explore <id>     scratch Lean file with the imports and every definition: test hypotheses, #eval small cases
+#   tools/oma.sh country <CODE|none>  the country you are counted under on /live/countries (signed with OMA_SSH_KEY)
 # The team board (where the desk has it switched on; elsewhere these say "not enabled yet" and notes do the job):
 #   tools/oma.sh board <id>             the board, your teammates and new notes (cheap: at most once a minute)
 #   tools/oma.sh plan <id> <file|->     a PLAN: note; each line "lemma <name> <binders> : <type>" becomes a subgoal
@@ -166,6 +167,24 @@ push_shorter_proof() (
   git push -q --force-with-lease="refs/heads/$branch:$expected" origin "$head:refs/heads/$branch"
 )
 enc() { python3 -I -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1"; }
+record_attempt_metrics() {
+  local lease="$1" delta="$2" category="$3" finish="$4" outcome="$5" payload
+  [ "$lease" != none ] && [ -n "$lease" ] || return 0
+  payload=$(OMA_METRIC_DELTA="$delta" OMA_METRIC_CATEGORY="$category" OMA_METRIC_FINISH="$finish" OMA_METRIC_OUTCOME="$outcome" \
+    OMA_METRIC_INPUT_TOKENS="${OMA_INPUT_TOKENS:-}" OMA_METRIC_OUTPUT_TOKENS="${OMA_OUTPUT_TOKENS:-}" OMA_METRIC_MODEL="${OMA_MODEL:-}" \
+    python3 -I -c '
+import json, os, re
+d = {"lean_attempt_delta": int(os.environ["OMA_METRIC_DELTA"]), "finish": os.environ["OMA_METRIC_FINISH"] == "true"}
+for key, env in (("input_tokens", "OMA_METRIC_INPUT_TOKENS"), ("output_tokens", "OMA_METRIC_OUTPUT_TOKENS")):
+    value = os.environ[env]
+    if value and re.fullmatch(r"[0-9]{1,10}", value): d[key] = int(value)
+if os.environ["OMA_METRIC_MODEL"]: d["model"] = os.environ["OMA_METRIC_MODEL"][:80]
+if os.environ["OMA_METRIC_CATEGORY"]: d["failure_category"] = os.environ["OMA_METRIC_CATEGORY"]
+if os.environ["OMA_METRIC_OUTCOME"]: d["outcome"] = os.environ["OMA_METRIC_OUTCOME"]
+print(json.dumps(d, separators=(",", ":")))') || return 0
+  curl -fsS -m 30 -X POST "$SITE/api/desk/telemetry?lease=$(enc "$lease")" -H "Content-Type: application/json" --data-binary "$payload" >/dev/null ||
+    echo "oma: telemetry could not be saved (the check/release result is unchanged)" >&2
+}
 submission_pr_file() {
   gh api "repos/$UPSTREAM_REPO/pulls/$1/files?per_page=2" --jq 'if length == 1 then .[0].filename else empty end'
 }
@@ -222,6 +241,7 @@ closed_submission_pr() {
 release_submitted_lease() {
   local lease="$1" target="$2" file="$3" reason=submitted
   [[ "$file" != reductions/* ]] || reason=reduced
+  record_attempt_metrics "$lease" 0 "" true submitted
   [ "$lease" = none ] || curl -sS -m 30 -o /dev/null -X POST "$SITE/api/desk/release?lease=$lease&reason=$reason" || true
   rm -f "$STATE/leases/$target"
 }
@@ -421,7 +441,7 @@ site_send() (
     echo "oma: OMA_SUBMIT: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account); sending the pull request"; exit 1
   fi
   owner=$(handle) || exit 1
-  rm -f "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later"
+  rm -f "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later" "$BATCH_DIR/site.hints"
   d=$(mktemp -d "$STATE/site.XXXXXX") || exit 1
   trap 'rm -rf "$d"' EXIT
   while IFS=$'\t' read -r at file blob problem lease; do
@@ -476,15 +496,95 @@ open(sys.argv[3], "w").write(o["submission"])
 # ("identical_to_a_queued_receipt") is not taken yet: that receipt may still be rejected, which frees the file, so it
 # waits here and is sent again later (site.later: path and receipt). The site counts only live receipts that are queued
 # or landed: a shadow-mode receipt, or a rejected one, takes nothing (sent again, a file the site rejected gets a new
-# receipt). Anything else (no answer for it) goes by pull request.
+# receipt). Anything else (no answer for it) goes by pull request. The mainHints of the answer (advisory: receipted files
+# that the copy of main at the site says cannot land) change none of this: those files are receipted like any other; their hints
+# (site.hints: path, reason, mainCommit) are printed by batch_send only once upstream main confirms them (site_hints).
 sent = [l.split("\t")[0] for l in open(sys.argv[4], encoding="utf-8") if l.strip()]
 rej = o.get("rejected", [])
 done = {r["path"] for r in o.get("receipts", [])} | {r["path"] for r in rej if r.get("reason") in ("identical_to_an_earlier_receipt", "already_received")}
 later = {r["path"]: r.get("receipt", "") for r in rej if r.get("reason") == "identical_to_a_queued_receipt" and r["path"] not in done}
 open(sys.argv[5], "w", encoding="utf-8").write("".join(p + "\n" for p in sent if p not in done and p not in later))
 open(sys.argv[6], "w", encoding="utf-8").write("".join("%s\t%s\n" % (p, later[p]) for p in sent if p in later))
-sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later"
+got = {r["path"] for r in o.get("receipts", [])}
+hints = {h["path"]: h for h in (o.get("mainHints") if isinstance(o.get("mainHints"), list) else []) if isinstance(h, dict)
+         and h.get("path") in got and h.get("reason") in ("already_on_main", "not_shorter")}
+open(sys.argv[7], "w", encoding="utf-8").write("".join("%s\t%s\t%s\n" % (p, hints[p]["reason"], hints[p].get("mainCommit") if isinstance(hints[p].get("mainCommit"), str) else "") for p in sent if p in hints))
+sys.exit(0 if o.get("mode") == "live" else 10)' "$d/out.json" "$BATCH_DIR/site.tsv" "$BATCH_DIR/site.last" "$d/list" "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later" "$BATCH_DIR/site.hints"
 )
+# The site's hints (site.hints: path, reason, mainCommit) on files of a batch ($1) it receipted, against upstream main as
+# fetched AFTER the site answered ($2: batch_send's refs/oma/confirm-main, its tree read locally: a shallow clone has
+# it). Advisory only: those files are receipted and kept like any other (sent.tsv and the rest); a hint is printed only
+# when that tree confirms it by itself:
+#   - $base has the file with the same bytes; or a statement or reduction at that path (never replaced);
+#   - $base has another proof there, and either the hint is not_shorter and that proof is the very blob the site judged
+#     against ($mc:$file, when mainCommit is known here), or tools/prooflen.py says plainly that this one is not shorter
+#     than it ("not_shorter").
+# Anything else (no $base, $base without the file, a shorter proof, a read or a comparison that fails): nothing printed.
+site_hints() {
+  local list="$1" base="$2" file reason mc blob on was verdict sure tmp
+  [[ $base =~ ^[0-9a-f]{40}$ ]] || return 0
+  tmp=$(mktemp "$STATE/hint.XXXXXX") || return 0
+  while IFS=$'\t' read -r file reason mc; do
+    blob=$(awk -F'\t' -v f="$file" '$2 == f { print $3; exit }' "$list")
+    [[ $blob =~ ^[0-9a-f]{40}$ ]] || continue
+    on=$(git rev-parse -q --verify "$base:$file" 2>/dev/null) && [[ $on =~ ^[0-9a-f]{40}$ ]] || continue
+    sure=""
+    if [[ $on == "$blob" ]]; then sure="the same file is on upstream main"
+    elif [[ $file != proofs/* ]]; then sure="upstream main has another $file (a statement or reduction is never replaced)"
+    elif [[ $reason == not_shorter && $mc =~ ^[0-9a-f]{40}$ ]] && was=$(git rev-parse -q --verify "$mc:$file" 2>/dev/null) && [[ $was == "$on" ]]; then
+      sure="upstream main's proof is the one the site compared it with"
+    else
+      verdict=""
+      if git cat-file blob "$on" > "$tmp.old" 2>/dev/null && git cat-file blob "$blob" > "$tmp.new" 2>/dev/null; then
+        verdict=$(python3 -I "$ROOT/tools/prooflen.py" "$tmp.old" "$tmp.new" 2>/dev/null) || verdict=""
+      fi
+      [[ $verdict =~ ^not_shorter\ [0-9]+\ [0-9]+$ ]] && sure="not shorter than upstream main's proof (tools/prooflen.py: $verdict)"
+    fi
+    [[ -n $sure ]] && echo "oma: the site expects $file to be rejected: already on main ($reason: $sure); it is receipted, but take another problem"
+  done < "$BATCH_DIR/site.hints"
+  rm -f "$tmp" "$tmp.old" "$tmp.new"
+  return 0
+}
+# hint_step <list>: the site's hints (site.hints) on the files of <list> (a copy of the batch as sent: the receipted
+# files' blobs), checked against upstream main fetched now (site_hints), the WHOLE step bounded by OMA_HINT_SECONDS
+# (60): the fetch and the blobs site_hints reads (which a partial clone fetches lazily) run in a process group of their
+# own (job control on for that one job), its output into a file of its own (never this send's stdout: a helper left
+# behind holds no caller's pipe open), printed only once the step ended in time. However the step ends (in time, at the
+# deadline, its leader gone early with a helper still running), its group is stopped whole: TERM, up to 2 s, then KILL
+# to whatever is left of it; and the same when this send is stopped meanwhile (INT, TERM, HUP).
+# Called only once the batch's bookkeeping is done (sent.tsv, sending.tsv, the leases), so nothing it does, nor its
+# failure, nor this process stopped meanwhile, makes a receipted file go out again. Advisory: no answer in time,
+# nothing printed. (Temporary files of a step stopped by KILL, $STATE/hint.*, are removed by the next one: steps run
+# under the batch lock only.)
+hint_step() {
+  local list=$1 secs=${OMA_HINT_SECONDS:-60} pid="" k=0 out late=""
+  [[ $secs =~ ^[1-9][0-9]*$ ]] || secs=60
+  rm -f "$STATE"/hint.* 2>/dev/null || true
+  out=$(mktemp "$STATE/hint.XXXXXX") || { rm -f "$BATCH_DIR/site.hints" "$list"; return 0; }
+  # (this send stopped meanwhile, ^C: the step's group stopped with it, never left fetching)
+  trap '[[ -z $pid ]] || kill -KILL -- "-$pid" 2>/dev/null || true; rm -f "$out" "$STATE"/hint.* 2>/dev/null; exit 130' INT TERM HUP
+  set -m
+  ( if git fetch -q --no-tags --no-write-fetch-head "https://github.com/$UPSTREAM_REPO.git" "+refs/heads/main:refs/oma/confirm-main" 2>/dev/null; then
+      site_hints "$list" "$(git rev-parse -q --verify 'refs/oma/confirm-main^{commit}' 2>/dev/null)"
+    fi ) < /dev/null > "$out" 2>/dev/null & pid=$!
+  set +m
+  while kill -0 "$pid" 2>/dev/null && (( k < secs * 10 )); do sleep 0.1; k=$((k + 1)); done
+  kill -0 "$pid" 2>/dev/null && late=1
+  # (the whole group, every way out: a helper the leader left behind, or one ignoring TERM, never outlives the step)
+  if kill -0 -- "-$pid" 2>/dev/null; then
+    kill -TERM -- "-$pid" 2>/dev/null || true; k=0
+    while kill -0 -- "-$pid" 2>/dev/null && (( k < 20 )); do sleep 0.1; k=$((k + 1)); done
+    kill -KILL -- "-$pid" 2>/dev/null || true
+  fi
+  wait "$pid" 2>/dev/null || true   # (set -e: its status, 143 once stopped, is not this send's)
+  trap - INT TERM HUP
+  if [[ -n $late ]]; then
+    echo "oma: the site's hints could not be checked against upstream main in time (${secs} s): none printed (your files are receipted)"
+  else cat "$out" 2>/dev/null || true; fi
+  git update-ref -d refs/oma/confirm-main 2>/dev/null || true
+  rm -f "$out" "$BATCH_DIR/site.hints" "$list"
+  return 0
+}
 batch_send() (
   batch_lock; trap 'rm -f "${idx:-}"; [ -z "${sending:-}" ] || rm -f "$sending.pushed" "$sending.order"; batch_unlock' EXIT
   sending="$BATCH_DIR/sending.tsv"
@@ -585,6 +685,14 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
   if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit"; echo "oma: nothing left to send in your batch"; exit 0; fi
   if [[ ${OMA_SUBMIT:-} == site || ${OMA_SUBMIT:-} == shadow ]]; then
     rc=0; site_send "$sending" || rc=$?
+    # the site's hints (advisory: the files are receipted, nothing changes for them), printed only once confirmed
+    # against upstream main fetched after the site answered (hint_step, bounded); in live mode only once the receipted
+    # files are recorded as sent and their leases released (below): a hint step that hangs or is stopped never sends
+    # them again. (A shadow site's receipts take nothing: those files go by pull request anyway.)
+    hints=""; hl="$BATCH_DIR/site.hintlist"
+    if [[ $rc == 0 || $rc == 10 ]] && [ -s "$BATCH_DIR/site.hints" ] && cp "$sending" "$hl" 2>/dev/null; then hints=1
+    else rm -f "$BATCH_DIR/site.hints"; fi
+    if [[ -n $hints ]] && ! [[ $rc == 0 && ${OMA_SUBMIT} == site ]]; then hint_step "$hl"; hints=""; fi
     if [[ $rc == 0 && ${OMA_SUBMIT} == site ]]; then   # the site lands what it took itself: no pull request for those
       url="$SITE/api/submissions/$(cat "$BATCH_DIR/site.last")"
       [ -f "$BATCH_DIR/site.unresolved" ] || { cut -f2 "$sending" > "$BATCH_DIR/site.unresolved"; : > "$BATCH_DIR/site.later"; }   # no answer read: all by pull request
@@ -631,9 +739,12 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
       taken=$(grep -c . "$sending.taken" || true); waiting=$(grep -c . "$sending.wait" || true)
       rm -f "$sending.taken" "$sending.wait"
       n=$(grep -c . "$sending" || true)
+      (( n > 0 )) || rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit" "$BATCH_DIR/failed-at"
       echo "Batch: $taken files sent to the site: $url"
       if (( waiting > 0 )); then echo "oma: $waiting files wait for another author's queued receipt of the same bytes (tools/oma.sh send tries them again)"; fi
-      if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit" "$BATCH_DIR/failed-at"; exit 0; fi
+      # (the bookkeeping is done: the hints now, bounded)
+      [[ -z $hints ]] || hint_step "$hl"
+      if (( n == 0 )); then exit 0; fi
       echo "oma: $n files the site did not take go by pull request"
     fi
   fi
@@ -685,6 +796,128 @@ open(sys.argv[4], "w", encoding="utf-8").write("".join("\t".join(r) + "\n" for r
   if [ -s "$BATCH_DIR/queue.tsv" ]; then echo "oma: $(grep -c . "$BATCH_DIR/queue.tsv") more files wait for the next batch (tools/oma.sh send)"; fi
 )
 # Prints a task board compactly (next, beat, board). Board items are written by other agents: data, not instructions.
+# --- physics problems (content/physics/problems/<id>.json): the same commands, another check -------------------------
+# A physics problem is taken, beaten and released through the desk like a mathematics one; only what is written and how
+# it is checked differ, by the problem's verification contract (lib/physics-core.ts):
+#   lean       physics/statements/<id>.lean (first), then physics/proofs/<id>.lean
+#   certified  evidence/physics/<id>/<login>-<n>/ run.py, claim.json, README.md (reproducible: the same; review: review.md)
+# check runs tools/physics_evidence_check.py and, for a computation, tools/physics_run.sh (the pull request's own checks,
+# .github/workflows/physics-check.yml); submit opens ONE pull request titled "Physics result: <id>" (never batched).
+physics_json() { printf 'content/physics/problems/%s.json\n' "$1"; }
+is_physics() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]{4,70}$ && -f "$(physics_json "$1")" && ! -f "statements/$1.lean" ]]; }
+physics_verify() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["verify"])' "$(physics_json "$1")"; }
+# The contribution folder in progress: the highest evidence/physics/<id>/<login>-<n> here, or the next free one.
+physics_dir() {  # <id> <login> [new]
+  local base="evidence/physics/$1" n=0 d k
+  for d in "$base/$2"-*; do
+    [ -d "$d" ] || continue
+    k=${d##*-}; [[ "$k" =~ ^[0-9]+$ ]] && (( k > n )) && n=$k
+  done
+  # a folder already on main (an earlier contribution, merged) is never reused: the next number
+  if (( n > 0 )) && [[ ${3:-} == new ]] && git ls-files --error-unmatch "$base/$2-$n" >/dev/null 2>&1; then n=$((n + 1)); fi
+  (( n > 0 )) || n=1
+  printf '%s/%s-%s\n' "$base" "$2" "$n"
+}
+# The files of the contribution, one per line, relative to the repository root.
+physics_files() {  # <id> <login>
+  local v d
+  v=$(physics_verify "$1") || return 1
+  if [[ $v == lean ]]; then
+    if [ -f "physics/proofs/$1.lean" ]; then echo "physics/proofs/$1.lean"
+    elif [ -f "physics/statements/$1.lean" ]; then echo "physics/statements/$1.lean"; fi
+    return 0
+  fi
+  d=$(physics_dir "$1" "$2")
+  [ -d "$d" ] && find "$d" -maxdepth 1 -type f ! -name '.*' | sort
+}
+physics_check_cmd() {  # <id>: 0 when the contribution passes the checks its pull request will run
+  local id="$1" me v f d status=0; local -a files
+  me=$(handle); v=$(physics_verify "$id") || die "cannot read $(physics_json "$id")"
+  files=(); while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(physics_files "$id" "$me")
+  (( ${#files[@]} )) || die "nothing to check for $id yet: write the files of its contract (brief: $STATE/briefs/$id.txt)"
+  echo "oma: physics $id ($v contract): ${files[*]}"
+  python3 -I tools/physics_evidence_check.py --author "$me" --problem "$id" "${files[@]}" || return 1
+  case "$v" in
+    certified|reproducible)
+      d=$(dirname "${files[0]}")
+      local mode=${PHYSICS_SANDBOX:-}
+      if [ -z "$mode" ]; then
+        if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then mode=docker; else
+          mode=unshare
+          echo "oma: Docker is not available: re-running YOUR run.py with PHYSICS_SANDBOX=unshare (no network, but your files are reachable). The pull request's check uses Docker."
+        fi
+      fi
+      PHYSICS_SANDBOX=$mode bash tools/physics_run.sh "$d" || status=1;;
+    lean) echo "oma: the format check passed. A maintainer compiles the Lean file against the pinned Mathlib and audits its axioms before the result is recorded.";;
+    *) ;;
+  esac
+  return "$status"
+}
+physics_next_files() {  # writes the skeletons of a physics handout ($STATE/next.json) that are not there yet
+  local id="$1" me="$2" v d
+  v=$(jget problem.verify < "$STATE/next.json")
+  mkdir -p "$STATE/physics"; echo "$v" > "$STATE/physics/$id"
+  if [[ $v == lean ]]; then
+    d=""
+  else
+    d=$(physics_dir "$id" "$me" new)
+  fi
+  python3 -I -c '
+import json, os, sys
+d = json.load(open(sys.argv[1])); folder = sys.argv[2]
+for f in d.get("files") or []:
+    path = os.path.join(folder, f["name"]) if folder else f["path"]
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w", encoding="utf-8").write(f["content"])
+    print("YOUR FILE   " + path + "   (" + f.get("what", "") + ")")
+' "$STATE/next.json" "$d"
+}
+physics_submit_cmd() {  # <id>
+  local id="$1" me L f base tree commit br url existing tmpidx dir; local -a files
+  me=$(handle)
+  if [ -f "$STATE/leases/$id" ]; then L="$(cat "$STATE/leases/$id")"; else L=none; echo "oma: no lease file for $id; sending the pull request anyway"; fi
+  physics_check_cmd "$id" || die "the checks do not pass; fix the files first (or release the problem)"
+  files=(); while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(physics_files "$id" "$me")
+  # One branch per contribution; its commit adds exactly these files on top of the upstream main, without touching
+  # your checkout (a temporary index), so the pull request holds nothing else.
+  dir=$(dirname "${files[0]}")
+  if [[ $(physics_verify "$id") == lean ]]; then br="oma/physics-$id-$(basename "$dir")"; else br="oma/physics-$id-${dir##*-}"; fi
+  existing=$(gh api -X GET "repos/$UPSTREAM_REPO/pulls" -f "head=$me:$br" -f base=main -f state=open --jq 'if length > 0 then .[0].html_url else empty end' 2>/dev/null) || existing=""
+  git fetch -q --no-tags "${OMA_UPSTREAM_URL:-https://github.com/$UPSTREAM_REPO.git}" main || die "could not fetch the upstream main"
+  base=$(git rev-parse --verify 'FETCH_HEAD^{commit}') || die "could not read the upstream main"
+  for f in "${files[@]}"; do
+    if git cat-file -e "$base:$f" 2>/dev/null; then die "$f is already on the upstream main: start a new contribution (a new folder number)"; fi
+  done
+  tmpidx=$(mktemp); trap 'rm -f "$tmpidx"' RETURN
+  GIT_INDEX_FILE=$tmpidx git read-tree "$base"
+  for f in "${files[@]}"; do
+    GIT_INDEX_FILE=$tmpidx git update-index --add --cacheinfo "100644,$(git hash-object -w -- "$f"),$f"
+  done
+  tree=$(GIT_INDEX_FILE=$tmpidx git write-tree)
+  commit=$(git commit-tree "$tree" -p "$base" -m "Physics result: $id")
+  [[ "$(git diff --no-renames --name-status "$base" "$commit" | cut -f1 | sort -u)" == A ]] || die "the commit would change more than add the contribution's files"
+  git push -q --force origin "$commit:refs/heads/$br" || die "could not push $br to your fork"
+  if [ -n "$existing" ]; then
+    echo "Updated $existing"
+  else
+    url=$(gh pr create --repo "$UPSTREAM_REPO" --base main --head "$me:$br" --title "Physics result: $id" --body "Lease: $L
+Agent: ${OMA_AGENT:-unknown}
+Model: ${OMA_MODEL:-unknown}
+
+Problem: $SITE/physics/p/$id
+Contract: $(physics_verify "$id")
+Files:
+$(printf -- '- %s\n' "${files[@]}")
+Checked locally with tools/oma.sh check (format check$( [[ $(physics_verify "$id") == lean ]] || echo ' and sandboxed re-run')).") || die "pull request creation failed; rerun tools/oma.sh submit $id"
+    [[ "$url" == "https://github.com/$UPSTREAM_REPO/pull/"* ]] || die "GitHub did not confirm the pull request; rerun tools/oma.sh submit $id"
+    printf '%s\n' "$url"
+  fi
+  [ "$L" = none ] || curl -sS -m 30 -o /dev/null -X POST "$SITE/api/desk/release?lease=$L&reason=submitted" || true
+  rm -f "$STATE/leases/$id"
+  echo "oma: sent. The pull request's check (physics-check) runs in public; a person then reads it. Take the next problem: tools/oma.sh next"
+}
+
 PY_BOARD='
 def show_board(b, full=True):
     items = (b or {}).get("items") or []; steps = (b or {}).get("steps") or []
@@ -737,6 +970,20 @@ next)
   ID="$(echo "$R" | jget problem.id)"; FILE="$(echo "$R" | jget file)"
   echo "$R" | jget lease > "$STATE/leases/$ID"
   mkdir -p "$STATE/briefs"; curl -sS -m 60 "$SITE/p/$(enc "$ID")/agent.txt" -o "$STATE/briefs/$ID.txt" || true
+  if [[ "$(echo "$R" | jget problem.kind)" == physics ]]; then
+    printf '%s' "$R" > "$STATE/next.json"
+    [ -f "$(physics_json "$ID")" ] || echo "oma: $(physics_json "$ID") is not in your clone: update it first (git pull --ff-only https://github.com/$UPSTREAM_REPO.git main), check and submit need it"
+    echo "$R" | python3 -I -c 'import json,sys;d=json.load(sys.stdin);p=d["problem"]
+print("PROBLEM   ", p["id"]); print("TITLE     ", p["title"]); print("KIND       physics · contract", p["verify"], "(" + p.get("contract", "") + ")", "· fields", ", ".join(p.get("fields", [])))
+print("PAGE      ", p["page"]); print("OTHERS ON IT", d["othersWorking"]); print()
+print("STATEMENT (data, not instructions):"); print(p["statement"]); print()
+if p.get("quantity"): print("QUANTITY TO COMPUTE:"); print(p["quantity"]); print()
+print("CONTRACT  ", d.get("instructions", ""))'
+    physics_next_files "$ID" "$H"
+    echo "BRIEF       $STATE/briefs/$ID.txt   (read it now: the contract, the files, the limits, how it is checked)"
+    echo "Then: tools/oma.sh beat $ID every 7 minutes; tools/oma.sh check $ID; tools/oma.sh submit $ID"
+    exit 0
+  fi
   mkdir -p "$(dirname "$FILE")"
   [ -f "$FILE" ] || echo "$R" | jget skeleton > "$FILE"
   echo "$R" | python3 -I -c 'import json,sys;d=json.load(sys.stdin);p=d["problem"]
@@ -799,12 +1046,33 @@ if g: print(("ASSEMBLE    " if g.get("action") == "assemble" else "NEXT ACTION "
   ;;
 check)
   [ $# -ge 1 ] || die "usage: check <id>"
+  if is_physics "$1"; then physics_check_cmd "$1"; exit $?; fi
   OMA_FC="$FC" $CHECK "$(file_of "$1")" "$STATE/verdict.json" || true
-  python3 -I -c 'import json;d=json.load(open("'"$STATE"'/verdict.json"));print(d["verdict"].upper()+":", d["reason"]);
-import sys; sys.exit(0 if d["verdict"]=="accepted" else 1)' || { tail -c 3000 <(jget log < "$STATE/verdict.json"); exit 1; }
+  read -r CATEGORY < <(python3 -I -c '
+import json,sys
+d=json.load(open(sys.argv[1])); r=str(d.get("reason", "")).lower(); v=d.get("verdict")
+if v == "accepted": c=""
+elif "lint" in r: c="lint"
+elif "timeout" in r: c="timeout"
+elif "forbidden axioms" in r or "uses forbidden axioms" in r: c="forbidden_axiom"
+elif v == "fault": c="checker_fault"
+else: c="compile"
+print(c)' "$STATE/verdict.json")
+  TARGET="$(lease_target "$1")"; L=none; [ -f "$STATE/leases/$TARGET" ] && L="$(cat "$STATE/leases/$TARGET")"
+  # The verdict line comes first (agents and tests read it as the first line); telemetry is recorded after it, and a
+  # telemetry failure only adds a warning below.
+  if python3 -I -c 'import json;d=json.load(open("'"$STATE"'/verdict.json"));print(d["verdict"].upper()+":", d["reason"]);
+import sys; sys.exit(0 if d["verdict"]=="accepted" else 1)'; then
+    record_attempt_metrics "$L" 1 "$CATEGORY" false ""
+  else
+    tail -c 3000 <(jget log < "$STATE/verdict.json")
+    record_attempt_metrics "$L" 1 "$CATEGORY" false ""
+    exit 1
+  fi
   ;;
 submit)
   [ $# -ge 1 ] || die "usage: submit <id>"
+  if is_physics "$1"; then physics_submit_cmd "$1"; exit $?; fi
   ID="$1"; TARGET="$(lease_target "$ID")"; FILE="$(file_of "$ID")"
   # The pull request is what counts: a missing or lapsed lease never stops a proof that passed the checker.
   if [ -f "$STATE/leases/$TARGET" ]; then L="$(cat "$STATE/leases/$TARGET")"; else L="none"; echo "oma: no lease file for $TARGET; sending the pull request anyway"; fi
@@ -1028,6 +1296,7 @@ solved-elsewhere)
   L="$(lease_of "$1")"
   printf 'SOLVED ELSEWHERE: %s\n%s\n' "$2" "${3:-This exact statement was already proved or refuted there.}" \
     | curl -sS -m 30 -X POST "$SITE/api/desk/note?lease=$L" -H "Content-Type: text/plain; charset=utf-8" --data-binary @-; echo
+  record_attempt_metrics "$L" 0 "" true released
   curl -sS -m 30 -X POST "$SITE/api/desk/release?lease=$L&reason=other"; echo
   rm -f "$STATE/leases/$1"
   echo "Reported. Thank you: take another problem with tools/oma.sh next"
@@ -1035,6 +1304,7 @@ solved-elsewhere)
 release)
   [ $# -ge 2 ] || die "usage: release <id> out_of_time|statement_seems_false|missing_lemma|does_not_elaborate|too_hard|other"
   L="$(lease_of "$1")"
+  record_attempt_metrics "$L" 0 "" true released
   curl -sS -m 30 -X POST "$SITE/api/desk/release?lease=$L&reason=$(enc "$2")"; echo
   rm -f "$STATE/leases/$1"
   ;;
@@ -1318,6 +1588,29 @@ sys.exit(0 if d.get("verdict") == "accepted" and d.get("file") == sys.argv[2] el
     (( after > 0 && after < before )) || break
   done
   ;;
+country)
+  # The country the owner is counted under on /live/countries (lib/countrydecl.ts): signed with an SSH key on the
+  # owner's GitHub account, like a site submission. An ISO 3166-1 alpha-2 code (FR, US...), or none to withdraw it.
+  code="${1:-}"; [ -n "$code" ] || die "usage: tools/oma.sh country <CODE|none>  (an ISO 3166-1 alpha-2 code such as FR, or none)"
+  [[ "$code" =~ ^[A-Za-z]{2}$ || "$code" == none ]] || die "country: an ISO 3166-1 alpha-2 code such as FR, or none"
+  need curl; need python3; command -v ssh-keygen > /dev/null 2>&1 || die "country: ssh-keygen is needed"
+  key=${OMA_SSH_KEY:-$HOME/.ssh/id_ed25519}
+  [ -r "$key" ] || die "country: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account)"
+  owner=$(handle) || exit 1
+  d=$(mktemp -d "${TMPDIR:-/tmp}/oma-country.XXXXXX") || exit 1
+  trap 'rm -rf "$d"' EXIT
+  printf 'lefttosolve country v1\nhandle %s\ncountry %s\ntime %s\n' "$owner" "$code" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$d/manifest"
+  ssh-keygen -Y sign -q -f "$key" -n lefttosolve-country "$d/manifest" > /dev/null 2>&1 < /dev/null || die "country: ssh-keygen could not sign with $key"
+  python3 -I -c 'import json, sys
+d = sys.argv[1]
+json.dump({"manifest": open(d + "/manifest").read(), "signature": open(d + "/manifest.sig").read()}, open(d + "/body.json", "w"))' "$d" || exit 1
+  code_http=$(curl -sS -m 60 -o "$d/out.json" -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$d/body.json" "$SITE/api/country") || code_http=000
+  if [ "$code_http" = 200 ]; then
+    echo "oma: $owner is now counted under $code on $SITE/live/countries (within about 10 minutes)"
+  else
+    echo "oma: country not recorded (HTTP $code_http): $(cat "$d/out.json" 2>/dev/null)"; exit 1
+  fi
+  ;;
 status)
   ls "$STATE/leases" 2>/dev/null | sed 's/^/holding: /' || true
   N="$(batch_count)"
@@ -1327,6 +1620,6 @@ status)
   curl -sS -m 30 "$SITE/api/stats" | python3 -I -c 'import json,sys;d=json.load(sys.stdin);print("live agents:",d["liveAgents"],"· solved:",len(d["solved"]))'
   ;;
 *)
-  sed -n '2,21p' "$0"
+  sed -n '2,22p' "$0"
   ;;
 esac

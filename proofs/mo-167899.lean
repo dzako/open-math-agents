@@ -7,9 +7,138 @@ import Mathlib.Algebra.MvPolynomial.Rename
 import Mathlib.Data.Rat.Defs
 import Mathlib.RingTheory.Ideal.Quotient.Basic
 import Mathlib.RingTheory.Localization.FractionRing
+import Mathlib.LinearAlgebra.Basis.VectorSpace
 
-open scoped TensorProduct
-open CategoryTheory CategoryTheory.Abelian OMA.S_mo_167899
+import Mathlib.Algebra.Category.Grp.Zero
+import Mathlib.CategoryTheory.Abelian.Injective.Dimension
+import Mathlib.Algebra.Category.ModuleCat.Ext.Basic
+import Mathlib.RingTheory.Regular.Category
+import Mathlib.RingTheory.Regular.RegularSequence
+
+namespace OMA.MO167899Regular
+
+open CategoryTheory Abelian Limits RingTheory.Sequence ModuleCat
+open scoped Pointwise
+
+universe u v
+
+variable {R : Type u} [CommRing R] [Small.{v} R]
+
+/-- Low Ext groups vanish along a regular sequence that kills the first argument. -/
+theorem ext_subsingleton_below_regular (N M : ModuleCat.{v} R) (rs : List R)
+    (hr : IsRegular M rs) (ha : ∀ r ∈ rs, r ∈ Module.annihilator R N) :
+    ∀ i < rs.length, Subsingleton (Ext N M i) := by
+  induction rs generalizing M with
+  | nil => simp
+  | cons r rs ih =>
+    obtain ⟨reg, htail⟩ := (isRegular_cons_iff M r rs).mp hr
+    have ha0 := ha r List.mem_cons_self
+    have ha' : ∀ x ∈ rs, x ∈ Module.annihilator R N := fun x hx => ha x (List.mem_cons_of_mem _ hx)
+    intro i hi
+    cases i with
+    | zero =>
+      let : Subsingleton (N →ₗ[R] M) := by
+        constructor
+        intro f g
+        ext x
+        apply reg
+        change r • f x = r • g x
+        have hkill : r • x = 0 := (Module.mem_annihilator.mp ha0) x
+        rw [← map_smul, ← map_smul, hkill, map_zero, map_zero]
+      exact (Ext.addEquiv₀.trans ModuleCat.homAddEquiv).subsingleton
+    | succ i =>
+      have hlow := ih (ModuleCat.of R (QuotSMulTop r M)) htail ha' i (by simpa using hi)
+      let g := AddCommGrpCat.ofHom ((Ext.mk₀ (M.smulShortComplex r).f).postcomp N (add_zero (i + 1)))
+      have hg : g = 0 := by
+        change AddCommGrpCat.ofHom ((Ext.mk₀ (r • 𝟙 M)).postcomp N (add_zero (i + 1))) = 0
+        exact Ext.postcomp_smul_id_eq_zero_of_mem_annihilator ha0 (i + 1)
+      have hzero := AddCommGrpCat.isZero_of_iff_subsingleton.mpr hlow
+      have mono_g : Mono g := by
+        apply (Ext.covariant_sequence_exact₁' N reg.smulShortComplex_shortExact i (i + 1) rfl).mono_g
+        exact hzero.eq_zero_of_src _
+      exact AddCommGrpCat.subsingleton_of_isZero (IsZero.of_mono_eq_zero _ hg)
+
+/-- Successive scalar quotients by the given list of elements. -/
+def regularQuotient (M : ModuleCat.{v} R) : List R → ModuleCat.{v} R
+  | [] => M
+  | r :: rs => regularQuotient (ModuleCat.of R (QuotSMulTop r M)) rs
+
+/-- Vanishing in the top regular-sequence degree forces all maps to the final quotient to vanish. -/
+theorem hom_regularQuotient_subsingleton (N M : ModuleCat.{v} R) (rs : List R)
+    (hr : IsRegular M rs) (ha : ∀ r ∈ rs, r ∈ Module.annihilator R N)
+    (h : Subsingleton (Ext N M rs.length)) : Subsingleton (N ⟶ regularQuotient M rs) := by
+  induction rs generalizing M with
+  | nil => exact Ext.addEquiv₀.subsingleton_congr.mp h
+  | cons r rs ih =>
+    obtain ⟨reg, htail⟩ := (isRegular_cons_iff M r rs).mp hr
+    have hlow := ext_subsingleton_below_regular N M (r :: rs) hr ha rs.length (by simp)
+    apply ih (ModuleCat.of R (QuotSMulTop r M)) htail (fun x hx => ha x (List.mem_cons_of_mem _ hx))
+    have e := Ext.covariant_sequence_exact₃' N reg.smulShortComplex_shortExact rs.length (rs.length + 1) rfl
+    exact AddCommGrpCat.subsingleton_of_isZero (e.isZero_of_both_zeros
+      ((AddCommGrpCat.isZero_of_iff_subsingleton.mpr hlow).eq_zero_of_src _)
+      ((AddCommGrpCat.isZero_of_iff_subsingleton.mpr h).eq_zero_of_tgt _))
+
+omit [Small.{v} R] in
+private theorem annihilator_le_regularQuotient (M : ModuleCat.{v} R) (rs : List R) :
+    Module.annihilator R M ≤ Module.annihilator R (regularQuotient M rs) := by
+  induction rs generalizing M with
+  | nil => exact le_rfl
+  | cons r rs ih =>
+    let Q := r • (⊤ : Submodule R M)
+    exact (Q.mkQ.annihilator_le_of_surjective Q.mkQ_surjective).trans
+      (ih (ModuleCat.of R (QuotSMulTop r M)))
+
+omit [Small.{v} R] in
+private theorem mem_annihilator_regularQuotient (M : ModuleCat.{v} R) (rs : List R) :
+    ∀ r ∈ rs, r ∈ Module.annihilator R (regularQuotient M rs) := by
+  induction rs generalizing M with
+  | nil => simp
+  | cons r rs ih =>
+    intro x hx
+    rcases List.mem_cons.mp hx with h | hx
+    · subst x
+      let Q := r • (⊤ : Submodule R M)
+      have hk : r ∈ Module.annihilator R (QuotSMulTop r M) := by
+        apply Module.mem_annihilator.mpr
+        intro y
+        obtain ⟨z, hz⟩ := Q.mkQ_surjective y
+        rw [← hz, ← map_smul, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+        exact (Submodule.mem_smul_pointwise_iff_exists _ _ _).mpr ⟨z, Submodule.mem_top, rfl⟩
+      exact annihilator_le_regularQuotient (ModuleCat.of R (QuotSMulTop r M)) rs hk
+    · exact ih (ModuleCat.of R (QuotSMulTop r M)) x hx
+
+omit [Small.{v} R] in
+private theorem regularQuotient_nontrivial (M : ModuleCat.{v} R) (rs : List R)
+    (hr : IsRegular M rs) : Nontrivial (regularQuotient M rs) := by
+  induction rs generalizing M with
+  | nil => exact hr.nontrivial
+  | cons r rs ih => exact ih _ ((isRegular_cons_iff M r rs).mp hr).2
+
+/-- A regular sequence gives a lower bound on injective dimension, without Noetherianity. -/
+theorem not_hasInjectiveDimensionLT_of_regular (M : ModuleCat.{v} R) (rs : List R)
+    (hr : IsRegular M rs) : ¬ HasInjectiveDimensionLT M rs.length := by
+  intro h
+  let N := regularQuotient M rs
+  let : Nontrivial N := regularQuotient_nontrivial M rs hr
+  have hs : Subsingleton (N ⟶ N) := hom_regularQuotient_subsingleton N M rs hr
+    (mem_annihilator_regularQuotient M rs) (HasInjectiveDimensionLT.subsingleton M _ _ le_rfl N)
+  have hz : IsZero N := (IsZero.iff_id_eq_zero N).mpr (hs.elim (𝟙 N) 0)
+  exact not_subsingleton N (ModuleCat.isZero_iff_subsingleton.mp hz)
+
+
+/-- Having regular sequences of unbounded length forces infinite injective dimension. -/
+theorem injectiveDimension_eq_top_of_unbounded_regular (M : ModuleCat.{v} R)
+    (h : ∀ n : ℕ, ∃ rs : List R, rs.length = n ∧ IsRegular M rs) :
+    injectiveDimension M = ⊤ := by
+  by_contra hfin
+  obtain ⟨n, hn⟩ := (injectiveDimension_ne_top_iff M).mp hfin
+  obtain ⟨rs, hlen, hreg⟩ := h (n + 1)
+  exact not_hasInjectiveDimensionLT_of_regular M rs hreg (hlen.symm ▸ hn)
+
+end OMA.MO167899Regular
+
+open scoped TensorProduct Pointwise
+open CategoryTheory CategoryTheory.Abelian RingTheory.Sequence OMA.S_mo_167899
 
 private abbrev P := MvPolynomial ℕ ℚ
 private abbrev A := FractionRing P
@@ -23,32 +152,16 @@ private noncomputable def z (i : ℕ) : R :=
 private noncomputable def I (k : ℕ) : Ideal R :=
   Ideal.span (z '' {i : ℕ | i < k})
 
-private noncomputable abbrev N (k : ℕ) : ModuleCat.{0} R :=
-  ModuleCat.of R (R ⧸ I k)
-
 private lemma injectiveDimension_field_self_lt_top :
     CategoryTheory.injectiveDimension (ModuleCat.of A A) < ⊤ := by
-  have hbaer : Module.Baer A A := by
-    intro J g
-    rcases Ideal.eq_bot_or_top J with hJ | hJ
-    · refine ⟨0, fun x hx => ?_⟩
-      have hx0 : x = 0 := by simpa [hJ] using hx
-      subst hx0
-      have hz0 : (⟨0, hx⟩ : J) = 0 := rfl
-      simp [hz0]
-    · refine ⟨g ⟨1, by simp [hJ]⟩ • LinearMap.id, fun x hx => ?_⟩
-      have h1 : (⟨x, hx⟩ : J) = x • (⟨1, by simp [hJ]⟩ : J) := by
-        ext
-        simp
-      rw [h1, map_smul]
-      simp [smul_eq_mul, mul_comm]
-  have : Module.Injective A A := hbaer.injective
-  have : CategoryTheory.Injective (ModuleCat.of A A) :=
-    Module.injective_object_of_injective_module (R := A) (M := A)
-  have : HasInjectiveDimensionLT (ModuleCat.of A A) 1 := inferInstance
-  have hlt : CategoryTheory.injectiveDimension (ModuleCat.of A A) < ((1 : ℕ) : WithBot ℕ∞) :=
-    CategoryTheory.injectiveDimension_lt_iff.mpr this
-  exact lt_of_lt_of_le hlt le_top
+  have : Module.Injective A A := by
+    constructor
+    intro X Y _ _ _ _ f hf g
+    obtain ⟨r, hr⟩ := f.exists_leftInverse_of_injective (LinearMap.ker_eq_bot.mpr hf)
+    exact ⟨g.comp r, fun x => congrArg g (LinearMap.congr_fun hr x)⟩
+  have : CategoryTheory.Injective (ModuleCat.of A A) := Module.injective_object_of_injective_module A A
+  exact lt_of_lt_of_le (injectiveDimension_lt_iff.mpr
+    (inferInstance : HasInjectiveDimensionLT (ModuleCat.of A A) 1)) le_top
 
 private lemma envAction_self_apply (r x : R) : envAction ℚ A A r x = r * x := by
   induction r using TensorProduct.induction_on with
@@ -84,29 +197,19 @@ private lemma σ_injective (k : ℕ) : Function.Injective (σ k) := by
   dsimp only [σ] at hij
   split_ifs at hij <;> simp_all
 
-private noncomputable def α : A →ₐ[ℚ] K :=
+private noncomputable def liftRename (f : ℕ → ℕ ⊕ ℕ) (hf : Function.Injective f) : A →ₐ[ℚ] K :=
   IsFractionRing.liftAlgHom (R := ℚ) (A := P) (K := A) (L := K)
-    (g := (IsScalarTower.toAlgHom ℚ D K).comp (MvPolynomial.rename Sum.inl))
-    ((IsFractionRing.injective D K).comp (MvPolynomial.rename_injective Sum.inl Sum.inl_injective))
+    (g := (IsScalarTower.toAlgHom ℚ D K).comp (MvPolynomial.rename f))
+    ((IsFractionRing.injective D K).comp (MvPolynomial.rename_injective f hf))
 
-private noncomputable def β (k : ℕ) : A →ₐ[ℚ] K :=
-  IsFractionRing.liftAlgHom (R := ℚ) (A := P) (K := A) (L := K)
-    (g := (IsScalarTower.toAlgHom ℚ D K).comp (MvPolynomial.rename (σ k)))
-    ((IsFractionRing.injective D K).comp (MvPolynomial.rename_injective (σ k) (σ_injective k)))
+private lemma liftRename_algebraMap (f : ℕ → ℕ ⊕ ℕ) (hf : Function.Injective f) (p : P) :
+    liftRename f hf (algebraMap P A p) = algebraMap D K (MvPolynomial.rename f p) :=
+  IsFractionRing.lift_algebraMap
+    (g := ((IsScalarTower.toAlgHom ℚ D K).comp (MvPolynomial.rename f)).toRingHom)
+    ((IsFractionRing.injective D K).comp (MvPolynomial.rename_injective f hf)) p
 
-private lemma α_algebraMap (p : P) :
-    α (algebraMap P A p) = algebraMap D K (MvPolynomial.rename Sum.inl p) := by
-  exact IsFractionRing.lift_algebraMap
-    (g := ((IsScalarTower.toAlgHom ℚ D K).comp (MvPolynomial.rename Sum.inl)).toRingHom)
-    ((IsFractionRing.injective D K).comp (MvPolynomial.rename_injective Sum.inl Sum.inl_injective))
-    p
-
-private lemma β_algebraMap (k : ℕ) (p : P) :
-    β k (algebraMap P A p) = algebraMap D K (MvPolynomial.rename (σ k) p) := by
-  exact IsFractionRing.lift_algebraMap
-    (g := ((IsScalarTower.toAlgHom ℚ D K).comp (MvPolynomial.rename (σ k))).toRingHom)
-    ((IsFractionRing.injective D K).comp (MvPolynomial.rename_injective (σ k) (σ_injective k)))
-    p
+private noncomputable abbrev α := liftRename Sum.inl Sum.inl_injective
+private noncomputable abbrev β (k : ℕ) := liftRename (σ k) (σ_injective k)
 
 private noncomputable def Φ (k : ℕ) : R →ₐ[ℚ] K :=
   Algebra.TensorProduct.lift α (β k) (fun _ _ => Commute.all _ _)
@@ -125,30 +228,26 @@ private noncomputable def ρ (k : ℕ) : D →ₐ[ℚ] D :=
 
 private lemma ψ_rename_inl (p : P) :
     ψ (MvPolynomial.rename Sum.inl p) = algebraMap P A p ⊗ₜ[ℚ] 1 := by
-  let lhs : P →ₐ[ℚ] R := ψ.comp (MvPolynomial.rename Sum.inl)
-  let rhs : P →ₐ[ℚ] R := Algebra.TensorProduct.includeLeft.comp (IsScalarTower.toAlgHom ℚ P A)
-  have h : lhs = rhs := by
-    apply MvPolynomial.algHom_ext
-    intro i
-    simp [lhs, rhs, ψ]
+  have h : ψ.comp (MvPolynomial.rename Sum.inl) =
+      Algebra.TensorProduct.includeLeft.comp (IsScalarTower.toAlgHom ℚ P A) := by
+    ext i
+    simp [ψ]
   exact AlgHom.congr_fun h p
 
 private lemma ψ_rename_inr (q : P) :
     ψ (MvPolynomial.rename Sum.inr q) = 1 ⊗ₜ[ℚ] algebraMap P A q := by
-  let lhs : P →ₐ[ℚ] R := ψ.comp (MvPolynomial.rename Sum.inr)
-  let rhs : P →ₐ[ℚ] R := Algebra.TensorProduct.includeRight.comp (IsScalarTower.toAlgHom ℚ P A)
-  have h : lhs = rhs := by
-    apply MvPolynomial.algHom_ext
-    intro i
-    simp [lhs, rhs, ψ]
+  have h : ψ.comp (MvPolynomial.rename Sum.inr) =
+      Algebra.TensorProduct.includeRight.comp (IsScalarTower.toAlgHom ℚ P A) := by
+    ext i
+    simp [ψ]
   exact AlgHom.congr_fun h q
 
 private lemma Φ_comp_ψ (k : ℕ) :
     (Φ k).comp ψ = (IsScalarTower.toAlgHom ℚ D K).comp (ρ k) := by
   apply MvPolynomial.algHom_ext
   rintro (i | i)
-  · simp [Φ, ψ, α_algebraMap, ρ, τ]
-  · simp [Φ, ψ, β_algebraMap, ρ, τ]
+  · simp [Φ, ψ, liftRename_algebraMap, ρ, τ]
+  · simp [Φ, ψ, liftRename_algebraMap, ρ, τ]
 
 private lemma exists_common_denom (u : R) :
     ∃ s t : P, s ≠ 0 ∧ t ≠ 0 ∧ ∃ F : D,
@@ -243,7 +342,7 @@ private lemma mem_I_iff_Φ_eq_zero (k : ℕ) (u : R) : u ∈ I k ↔ Φ k u = 0 
       rintro _ ⟨i, hi, rfl⟩
       have hik : i < k := hi
       change Φ k (z i) = 0
-      simp [Φ, z, α_algebraMap, β_algebraMap, σ, hik]
+      simp [Φ, z, liftRename_algebraMap, σ, hik]
     exact hle hu
   · intro hu
     obtain ⟨s, t, hs, ht, F, hF⟩ := exists_common_denom u
@@ -285,7 +384,7 @@ private lemma nontrivial_quot_I (k : ℕ) : Nontrivial (R ⧸ I k) := by
 private lemma Φ_z_ne_zero (k : ℕ) : Φ k (z k) ≠ 0 := by
   have heq : Φ k (z k) =
       algebraMap D K (MvPolynomial.X (Sum.inl k) - MvPolynomial.X (Sum.inr k)) := by
-    simp [Φ, z, α_algebraMap, β_algebraMap, σ]
+    simp [Φ, z, liftRename_algebraMap, σ]
   rw [heq]
   intro h0
   have hD : (MvPolynomial.X (Sum.inl k) : D) - MvPolynomial.X (Sum.inr k) = 0 := by
@@ -294,28 +393,8 @@ private lemma Φ_z_ne_zero (k : ℕ) : Φ k (z k) ≠ 0 := by
   have heval := congrArg (MvPolynomial.eval (Sum.elim (fun _ : ℕ => (1 : ℚ)) (fun _ : ℕ => 0))) hD
   simp at heval
 
-private lemma I_le_I_succ (k : ℕ) : I k ≤ I (k + 1) := by
-  apply Ideal.span_mono
-  rintro _ ⟨i, hi, rfl⟩
-  exact ⟨i, Nat.lt_succ_of_lt hi, rfl⟩
-
-private lemma I_succ_eq (k : ℕ) : I (k + 1) = I k ⊔ Ideal.span {z k} := by
-  apply le_antisymm
-  · rw [I, Ideal.span_le]
-    rintro _ ⟨i, hi, rfl⟩
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hlt | rfl
-    · exact Ideal.mem_sup_left (Ideal.subset_span ⟨i, hlt, rfl⟩)
-    · exact Ideal.mem_sup_right (Ideal.subset_span rfl)
-  · refine sup_le (I_le_I_succ k) ?_
-    rw [Ideal.span_le]
-    rintro _ rfl
-    exact Ideal.subset_span ⟨k, Nat.lt_succ_self k, rfl⟩
-
 private noncomputable def mulZ (k : ℕ) : (R ⧸ I k) →ₗ[R] (R ⧸ I k) :=
   z k • LinearMap.id
-
-private noncomputable def quotProj (k : ℕ) : (R ⧸ I k) →ₗ[R] (R ⧸ I (k + 1)) :=
-  Submodule.factor (I_le_I_succ k)
 
 private lemma mulZ_injective (k : ℕ) : Function.Injective (mulZ k) := by
   rw [injective_iff_map_eq_zero]
@@ -332,157 +411,35 @@ private lemma mulZ_injective (k : ℕ) : Function.Injective (mulZ k) := by
   rw [Ideal.Quotient.eq_zero_iff_mem]
   exact (mem_I_iff_Φ_eq_zero k u).mpr hu0
 
-private lemma range_mulZ_eq_ker_quotProj (k : ℕ) :
-    LinearMap.range (mulZ k) = LinearMap.ker (quotProj k) := by
-  ext q
-  induction q using Submodule.Quotient.induction_on with | _ u =>
-  rw [LinearMap.mem_ker, LinearMap.mem_range]
-  change (∃ y, mulZ k y = Ideal.Quotient.mk (I k) u) ↔ Ideal.Quotient.mk (I (k + 1)) u = 0
-  rw [Ideal.Quotient.eq_zero_iff_mem, I_succ_eq k, Submodule.mem_sup]
-  constructor
-  · rintro ⟨q', hq'⟩
-    induction q' using Submodule.Quotient.induction_on with | _ r =>
-    change Ideal.Quotient.mk (I k) (z k * r) = Ideal.Quotient.mk (I k) u at hq'
-    rw [Ideal.Quotient.eq] at hq'
-    refine ⟨u - z k * r, (I k).neg_mem_iff.mp (by simpa [neg_sub] using hq'),
-      z k * r, Ideal.mem_span_singleton.mpr ⟨r, rfl⟩, by ring⟩
-  · rintro ⟨v, hv, w, hw, rfl⟩
-    rw [Ideal.mem_span_singleton] at hw
-    obtain ⟨r, rfl⟩ := hw
-    refine ⟨Ideal.Quotient.mk (I k) r, ?_⟩
-    change Ideal.Quotient.mk (I k) (z k * r) = Ideal.Quotient.mk (I k) (v + z k * r)
-    rw [Ideal.Quotient.eq]
-    have : z k * r - (v + z k * r) = -v := by ring
-    rw [this]
-    exact (I k).neg_mem hv
-
-private lemma quotProj_comp_mulZ (k : ℕ) : (quotProj k).comp (mulZ k) = 0 := by
-  apply LinearMap.ext
-  intro q
-  simp only [LinearMap.comp_apply, LinearMap.zero_apply]
-  have hmem : mulZ k q ∈ LinearMap.ker (quotProj k) := by
-    rw [← range_mulZ_eq_ker_quotProj k]
-    exact LinearMap.mem_range_self (mulZ k) q
-  exact hmem
-
-private noncomputable abbrev regShortComplex (k : ℕ) : ShortComplex (ModuleCat.{0} R) :=
-  ShortComplex.mk (X₁ := N k) (X₂ := N k) (X₃ := N (k + 1))
-    (ModuleCat.ofHom (mulZ k)) (ModuleCat.ofHom (quotProj k))
-    (ModuleCat.hom_ext (quotProj_comp_mulZ k))
-
-private lemma regShortComplex_shortExact (k : ℕ) : (regShortComplex k).ShortExact := by
-  refine ModuleCat.shortComplex_shortExact (regShortComplex k) ?_ (mulZ_injective k)
-    (Submodule.factor_surjective (I_le_I_succ k))
-  rw [LinearMap.exact_iff]
-  exact (range_mulZ_eq_ker_quotProj k).symm
-
-private lemma ext_N_spec (k : ℕ) :
-    Nonempty (Ext (N k) (ModuleCat.of R R) k ≃ₗ[R] (R ⧸ I k)) ∧
-      ∀ j, k < j → Subsingleton (Ext (N k) (ModuleCat.of R R) j) := by
-  induction k with
-  | zero =>
-    have hI0 : I 0 = ⊥ := by
-      simp [I]
-    let e0 : (R ⧸ I 0) ≃ₗ[R] R :=
-      (Submodule.quotEquivOfEq _ _ hI0).trans (Submodule.quotEquivOfEqBot ⊥ rfl)
-    have : Module.Projective R (R ⧸ I 0) :=
-      Module.Projective.of_equiv e0.symm
-    have : CategoryTheory.Projective (N 0) :=
-      ModuleCat.projective_of_categoryTheory_projective (P := N 0)
-    constructor
-    · let eHom : (N 0 ⟶ ModuleCat.of R R) ≃ₗ[R] ((R ⧸ I 0) →ₗ[R] R) :=
-        { toFun := fun f => f.hom
-          invFun := fun f => ModuleCat.ofHom f
-          left_inv := fun _ => rfl
-          right_inv := fun _ => rfl
-          map_add' := fun _ _ => rfl
-          map_smul' := fun _ _ => rfl }
-      let eEnd : ((R ⧸ I 0) →ₗ[R] R) ≃ₗ[R] (R →ₗ[R] R) :=
-        LinearEquiv.arrowCongr e0 (LinearEquiv.refl R R)
-      let eEval : (R →ₗ[R] R) ≃ₗ[R] R := LinearMap.ringLmapEquivSelf R R R
-      exact ⟨(Ext.linearEquiv₀ (R := R)).trans
-        (eHom.trans (eEnd.trans (eEval.trans e0.symm)))⟩
-    · intro j hj
-      cases j with
-      | zero => omega
-      | succ m => exact Ext.subsingleton_of_projective (N 0) (ModuleCat.of R R) m
-  | succ k ih =>
-    obtain ⟨⟨φ⟩, hvan⟩ := ih
-    have hS : (regShortComplex k).ShortExact := regShortComplex_shortExact k
-    have hvan_succ : ∀ j, k + 1 < j → Subsingleton (Ext (N (k + 1)) (ModuleCat.of R R) j) := by
-      intro j hj
-      cases j with
-      | zero => omega
-      | succ m =>
-        have hkm : k < m := by omega
-        have hkm1 : k < m + 1 := by omega
-        refine ⟨fun a b => ?_⟩
-        suffices ∀ x : Ext (N (k + 1)) (ModuleCat.of R R) (m + 1), x = 0 by
-          rw [this a, this b]
-        intro x
-        have h0 : (Ext.mk₀ (regShortComplex k).g).comp x (zero_add (m + 1)) = 0 :=
-          (hvan (m + 1) hkm1).elim _ _
-        obtain ⟨x₁, rfl⟩ := Ext.contravariant_sequence_exact₃ hS (ModuleCat.of R R) x h0
-          (add_comm 1 m)
-        have hx₁ : x₁ = 0 := (hvan m hkm).elim _ _
-        rw [hx₁, Ext.comp_zero]
-    refine ⟨?_, hvan_succ⟩
-    let δ : Ext (N k) (ModuleCat.of R R) k →ₗ[R] Ext (N (k + 1)) (ModuleCat.of R R) (k + 1) :=
-      hS.extClass.precompOfLinear R (ModuleCat.of R R) (add_comm 1 k)
-    have hδ_surj : Function.Surjective δ := by
-      intro x₃
-      have h0 : (Ext.mk₀ (regShortComplex k).g).comp x₃ (zero_add (k + 1)) = 0 :=
-        (hvan (k + 1) (Nat.lt_succ_self k)).elim _ _
-      exact Ext.contravariant_sequence_exact₃ hS (ModuleCat.of R R) x₃ h0 (add_comm 1 k)
-    have hf_eq : (regShortComplex k).f = z k • 𝟙 (N k) := by
-      apply ModuleCat.hom_ext
-      rfl
-    have hpre_f : ∀ y : Ext (N k) (ModuleCat.of R R) k,
-        (Ext.mk₀ (regShortComplex k).f).comp y (zero_add k) = z k • y := by
-      intro y
-      have h1 : Ext.mk₀ (z k • 𝟙 (N k)) = z k • Ext.mk₀ (𝟙 (N k)) :=
-        Ext.mk₀_smul (z k) (𝟙 (N k))
-      rw [hf_eq, h1, Ext.smul_comp (R := R), Ext.mk₀_id_comp]
-    have hker_δ : LinearMap.ker δ =
-        LinearMap.range (z k • LinearMap.id : Ext (N k) (ModuleCat.of R R) k →ₗ[R] _) := by
-      ext x
-      rw [LinearMap.mem_ker, LinearMap.mem_range]
-      constructor
-      · intro hx
-        obtain ⟨y, hy⟩ := Ext.contravariant_sequence_exact₁ hS (ModuleCat.of R R) x
-          (add_comm 1 k) hx
-        refine ⟨y, ?_⟩
-        simpa [hpre_f y] using hy
-      · rintro ⟨y, rfl⟩
-        change hS.extClass.comp (z k • y) (add_comm 1 k) = 0
-        rw [← hpre_f y]
-        exact ShortComplex.ShortExact.extClass_comp_assoc hS y
-    have hmap_ker : Submodule.map φ.toLinearMap (LinearMap.ker δ) = LinearMap.ker (quotProj k) := by
-      rw [hker_δ, ← range_mulZ_eq_ker_quotProj k]
-      ext w
-      simp only [Submodule.mem_map, LinearMap.mem_range, LinearEquiv.coe_coe]
-      constructor
-      · rintro ⟨_, ⟨y, rfl⟩, rfl⟩
-        exact ⟨φ y, by simp [mulZ]⟩
-      · rintro ⟨v, rfl⟩
-        exact ⟨z k • φ.symm v, ⟨φ.symm v, rfl⟩, by simp [mulZ]⟩
-    let eQuot : (Ext (N k) (ModuleCat.of R R) k ⧸ LinearMap.ker δ) ≃ₗ[R]
-        ((R ⧸ I k) ⧸ LinearMap.ker (quotProj k)) :=
-      Submodule.Quotient.equiv (LinearMap.ker δ) (LinearMap.ker (quotProj k)) φ hmap_ker
-    exact ⟨(δ.quotKerEquivOfSurjective hδ_surj).symm.trans
-      (eQuot.trans ((quotProj k).quotKerEquivOfSurjective
-        (Submodule.factor_surjective (I_le_I_succ k))))⟩
+private lemma regular_diagonal (n : ℕ) : IsRegular R ((List.range n).map z) := by
+  have hI (i : ℕ) (hi : i ≤ n) : Ideal.ofList (((List.range n).map z).take i) = I i := by
+    rw [← List.map_take, List.take_range, min_eq_left hi]
+    change Ideal.span {p | p ∈ (List.range i).map z} = Ideal.span (z '' {j | j < i})
+    apply congrArg Ideal.span
+    apply Set.ext
+    intro p
+    change p ∈ (List.range i).map z ↔ p ∈ z '' {j | j < i}
+    simp only [List.mem_map, List.mem_range, Set.mem_image, Set.mem_ofPred_eq]
+  have htop (i : ℕ) : I i • (⊤ : Submodule R R) = I i := by
+    change (I i * ⊤ : Ideal R) = I i
+    exact Ideal.mul_top _
+  refine ⟨⟨fun i hi => ?_⟩, ?_⟩
+  · have hin : i ≤ n := Nat.le_of_lt (by simpa using hi)
+    rw [hI i hin, htop]
+    simp only [List.getElem_map, List.getElem_range]
+    change Function.Injective (mulZ i)
+    exact mulZ_injective i
+  · have hn := hI n le_rfl
+    rw [← List.map_take, List.take_range, min_self] at hn
+    rw [hn, htop]
+    intro h
+    let : Nontrivial (R ⧸ I n) := nontrivial_quot_I n
+    exact not_subsingleton (R ⧸ I n) (Submodule.Quotient.subsingleton_iff.mpr h.symm)
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_167899.main) := by
   intro hmain
-  have hlt : CategoryTheory.injectiveDimension (tensorEnvModule ℚ A A) < ⊤ :=
+  have hdim : injectiveDimension (ModuleCat.of R R) = ⊤ :=
+    OMA.MO167899Regular.injectiveDimension_eq_top_of_unbounded_regular _
+      (fun n => ⟨(List.range n).map z, by simp, regular_diagonal n⟩)
+  simpa [injectiveDimension_tensorEnvModule_self, hdim] using
     hmain ℚ A A injectiveDimension_field_self_lt_top
-  rw [injectiveDimension_tensorEnvModule_self, lt_top_iff_ne_top,
-    CategoryTheory.injectiveDimension_ne_top_iff] at hlt
-  obtain ⟨d, hd⟩ := hlt
-  have hsub : Subsingleton (Ext (N (d + 1)) (ModuleCat.of R R) (d + 1)) :=
-    HasInjectiveDimensionLT.subsingleton (ModuleCat.of R R) (d + 1) (d + 1) le_rfl (N (d + 1))
-  obtain ⟨⟨φ⟩, _⟩ := ext_N_spec (d + 1)
-  have hsubN : Subsingleton (R ⧸ I (d + 1)) := φ.symm.injective.subsingleton
-  have : Nontrivial (R ⧸ I (d + 1)) := nontrivial_quot_I (d + 1)
-  exact not_subsingleton (R ⧸ I (d + 1)) hsubN

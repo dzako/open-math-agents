@@ -14,9 +14,9 @@ theorem OMA.solution : type_of% @Erdos1136.erdos_1136.variants.upper_bound := by
       fun h => hA x ha _ h k (by change x < 2^k+1 at hx; omega)⟩)
     (fun x hx y hy h => by have := hx.1; have := hy.1; simp [I] at *; omega)
   have e := ncard_inter_add_ncard_sdiff_eq_ncard I A
+  dsimp [I] at b e
   rw [Nat.ncard_Iio] at e
   simp [partialDensity, inter_comm A]
-  rw [div_le_iff₀ (by positivity), inv_mul_eq_div, le_div_iff₀ two_pos]
-  dsimp [I] at b e
+  field_simp
   norm_cast
   omega

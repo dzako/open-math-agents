@@ -15,19 +15,5 @@ theorem OMA.table469941 :
 
 theorem OMA.solution : type_of% @OMA.S_mo_469941.main := by
   intro p hp h200 h3 L M hLM
-  have hL : L < 29 := by
-    by_contra h
-    push_neg at h
-    nlinarith [h, hLM, h200]
-  have hM : M < 6 := by
-    by_contra h
-    push_neg at h
-    nlinarith [h, hLM, h200]
-  have key := OMA.table469941 p (OMA.primes469941 p hp h200 h3) L hL M hM hLM
-  have hdiv : 3 ∣ M ↔ M % 3 = 0 := by omega
-  rw [hdiv, ← key]
-  constructor
-  · rintro ⟨x, hx⟩
-    exact ⟨x % p, Nat.mod_lt _ hp.pos, by rw [← Nat.pow_mod]; exact hx⟩
-  · rintro ⟨x, -, hx⟩
-    exact ⟨x, hx⟩
+  rw [Nat.dvd_iff_mod_eq_zero, ← OMA.table469941 p (OMA.primes469941 p hp h200 h3) L (by nlinarith) M (by nlinarith) hLM]
+  exact ⟨fun ⟨x, hx⟩ => ⟨x % p, Nat.mod_lt _ hp.pos, by rw [← Nat.pow_mod]; exact hx⟩, fun ⟨x, _, hx⟩ => ⟨x, hx⟩⟩

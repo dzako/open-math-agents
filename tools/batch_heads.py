@@ -218,37 +218,37 @@ def blob_at(repo, commit, path):
     return oid if run.returncode == 0 and OID.fullmatch(oid) else None
 
 
-def changed_proof(repo, head, parent, main):
-    """A shorter replacement, for the merger's own re-check only (the census still routes added files alone): the
-    diff parent..head is exactly one modified proofs/<id>.lean and main holds that file exactly as the parent does.
-    The parent is then the merge base, main never changed the file since, and GitHub's merge into main takes the
-    head's file: its first-parent diff is that one modified file. Anything else waits for the merge ref, as before."""
-    diff = changes(repo, head, parent)
-    if not diff or len(diff) != 1 or diff[0][0] != "M":
-        return None
-    path = diff[0][1]
-    if not (FILE.fullmatch(path) and path.startswith("proofs/")):
-        return None
-    before = blob_at(repo, parent, path)
-    return path if before and before == blob_at(repo, main, path) else None
-
-
 def files(repo, graph, main, pr, head):
-    if not (pr.isdigit() and OID.fullmatch(head)):
+    """Prove the one requested diff without listing all submissions or materializing main's ancestry."""
+    if not (pr.isdigit() and OID.fullmatch(head) and OID.fullmatch(main)):
         sys.exit(1)
-    reach = ancestors(graph, main)
-    if reach is None:
+    parents = raw_parents(repo, [head]).get(head)
+    if not parents or len(parents) != 1 or not OID.fullmatch(parents[0]):
         sys.exit(1)
-    parent, path, reason, _ = judge(repo, head, raw_parents(repo, [head]).get(head), reach, main_files(repo, main))
-    if path != "-":
-        json.dump([{"filename": path, "status": "added"}], sys.stdout)
-        return
-    if reason == "status M" and parent in reach:
-        path = changed_proof(repo, head, parent, main)
-        if path:
-            json.dump([{"filename": path, "status": "modified"}], sys.stdout)
-            return
-    sys.exit(1)
+    parent = parents[0]
+    if git(graph, "merge-base", "--is-ancestor", parent, main).returncode:
+        sys.exit(1)
+    diff = changes(repo, head, parent)
+    if not diff or len(diff) != 1:
+        sys.exit(1)
+    change, path = diff[0]
+    if not FILE.fullmatch(path):
+        sys.exit(1)
+    if change == "A":
+        # Only a successful empty tree lookup proves absence. A missing tree
+        # or an existing entry (including a directory) takes the usual fallback.
+        found = git(repo, "ls-tree", "-z", main, "--", path)
+        if found.returncode or found.stdout:
+            sys.exit(1)
+        status = "added"
+    elif change == "M" and path.startswith("proofs/"):
+        before = blob_at(repo, parent, path)
+        if not before or before != blob_at(repo, main, path):
+            sys.exit(1)
+        status = "modified"
+    else:
+        sys.exit(1)
+    json.dump([{"filename": path, "status": status}], sys.stdout)
 
 
 def commit_trees(repo, oids):

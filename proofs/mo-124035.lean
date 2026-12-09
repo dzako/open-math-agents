@@ -38,11 +38,7 @@ private theorem linear_moment_series (v : ℝ) :
 
 private theorem log_linear (v : ℝ) :
     linearMomentSeries v * (momentSeries v)⁻¹ = C (v ^ 2) * X ^ 3 := by
-  have hconst : constantCoeff (momentSeries v) = 1 := by
-    simp [momentSeries, gaussianMoment]
-  have hinv : momentSeries v * (momentSeries v)⁻¹ = 1 :=
-    PowerSeries.mul_inv_cancel _ (by rw [hconst]; exact one_ne_zero)
-  rw [linear_moment_series, mul_assoc, mul_assoc, hinv, mul_one]
+  rw [linear_moment_series, mul_assoc, mul_assoc, PowerSeries.mul_inv_cancel (momentSeries v) (by simp [momentSeries, gaussianMoment]), mul_one]
 
 private theorem linear_cumulant (v : ℝ) (n : ℕ) :
     linearCumulant v n = if n = 3 then 6 * v ^ 2 else 0 := by
@@ -53,10 +49,8 @@ private theorem linear_cumulant (v : ℝ) (n : ℕ) :
   · simp [h]
 
 private theorem variance_not_additive :
-    ∃ f g : Fin 2 → ℝ, varianceTwo (f + g) ≠ varianceTwo f + varianceTwo g := by
-  let x : Fin 2 → ℝ := fun i => if i = 0 then -1 else 1
-  refine ⟨x, x, ?_⟩
-  norm_num [varianceTwo, x]
+    ∃ f g : Fin 2 → ℝ, varianceTwo (f + g) ≠ varianceTwo f + varianceTwo g :=
+  ⟨![-1, 1], ![-1, 1], by norm_num [varianceTwo]⟩
 
 end GaussianCumulantProof
 
